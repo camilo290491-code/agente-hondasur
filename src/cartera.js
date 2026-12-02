@@ -147,8 +147,12 @@ async function despacharCola() {
     for (const r of data || []) {
       const idioma = process.env.TEMPLATE_IDIOMA || "es_CO";
       const params = (r.variables || []).map(String);
-      let e = await enviarWhatsAppPlantilla(r.telefono, r.plantilla, idioma, params, []);
-      if (!e.ok) e = await enviarWhatsAppPlantilla(r.telefono, r.plantilla, idioma === "es" ? "es_CO" : "es", params, []);
+      // Recibo de pago u otro documento: se envía como encabezado tipo Documento
+      const documento = r.documento_url
+        ? { link: r.documento_url, filename: (r.plantilla === "recibo_pago" ? "Recibo " + (params[1] || "") : "Documento").trim() + ".pdf" }
+        : null;
+      let e = await enviarWhatsAppPlantilla(r.telefono, r.plantilla, idioma, params, [], documento);
+      if (!e.ok) e = await enviarWhatsAppPlantilla(r.telefono, r.plantilla, idioma === "es" ? "es_CO" : "es", params, [], documento);
       await cartera
         .from("recordatorios_pago")
         .update(
