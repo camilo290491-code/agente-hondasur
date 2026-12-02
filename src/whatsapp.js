@@ -74,12 +74,19 @@ export async function enviarWhatsAppBotones(para, texto, botones) {
 // aunque no haya escrito en las últimas 24 horas).
 // bodyParams: textos para las variables {{1}}, {{2}}... (sin saltos de línea)
 // botonesPayload: payloads de los botones de respuesta rápida, en orden.
-export async function enviarWhatsAppPlantilla(para, plantilla, idioma, bodyParams, botonesPayload) {
+export async function enviarWhatsAppPlantilla(para, plantilla, idioma, bodyParams, botonesPayload, documento) {
   if (!TOKEN || !PHONE_ID) {
     console.log(`[SIM] (sin credenciales) Enviaría plantilla "${plantilla}" a ${para}: ${bodyParams.join(" | ")}`);
     return { ok: true, id: "sim" };
   }
   const componentes = [];
+  // Encabezado de tipo Documento (ej. recibo de pago en PDF): { link, filename }
+  if (documento && documento.link) {
+    componentes.push({
+      type: "header",
+      parameters: [{ type: "document", document: { link: documento.link, filename: documento.filename || "documento.pdf" } }],
+    });
+  }
   if (bodyParams && bodyParams.length) {
     componentes.push({
       type: "body",
