@@ -2,6 +2,7 @@
 // Genera un resumen LIMPIO y estructurado usando Claude, en vez de pegar
 // mensajes crudos del cliente.
 
+import { canalDe } from "./meta.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { NOTIFICAR_A } from "./config.js";
 import { enviarWhatsApp } from "./whatsapp.js";
@@ -62,7 +63,7 @@ export async function notificarLeadCaliente(telefonoCliente, historial) {
     `━━━━━━━━━━━━━━━━━━━━\n` +
     `${datos}\n` +
     `━━━━━━━━━━━━━━━━━━━━\n` +
-    `📱 WhatsApp: ${telefonoCliente}\n` +
+    `${canalDe(telefonoCliente)==="whatsapp" ? "📱 WhatsApp: "+telefonoCliente : "💬 Canal: "+canalDe(telefonoCliente)+" (ver en el Centro de Chats)"}\n` +
     `🕐 ${new Date().toLocaleString("es-CO")}\n` +
     `👉 Escríbele tú para cerrar.`;
 
@@ -89,7 +90,7 @@ export async function notificarGarantia(telefonoCliente, info = {}) {
     `Moto: ${info.modelo || "no dijo"}\n` +
     `Falla: ${info.falla || "no detalló"}\n` +
     `━━━━━━━━━━━━━━━━━━━━\n` +
-    `📱 WhatsApp: ${telefonoCliente}\n` +
+    `${canalDe(telefonoCliente)==="whatsapp" ? "📱 WhatsApp: "+telefonoCliente : "💬 Canal: "+canalDe(telefonoCliente)+" (ver en el Centro de Chats)"}\n` +
     `🕐 ${new Date().toLocaleString("es-CO")}\n` +
     `👉 El bot quedó en silencio en este chat: atiéndelo desde Honda Sur Central.`;
   console.log("\n========== AVISO DE GARANTÍA ==========\n" + texto + "\n=======================================\n");
