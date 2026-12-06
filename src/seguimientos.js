@@ -13,6 +13,7 @@
 // Requiere: plantilla seguimiento_cotizacion aprobada en Meta (2 variables: nombre, moto/crédito)
 // y la tabla seguimientos_cotizacion en la base del AGENTE (ver SQL).
 
+import { registrarAccionLead } from "./memoria.js";
 import { createClient } from "@supabase/supabase-js";
 import { enviarWhatsAppPlantilla } from "./whatsapp.js";
 
@@ -121,6 +122,7 @@ export async function despacharManuales() {
         });
         // Aplazar el automático para no duplicar
         await agente.from("seguimientos_cotizacion").update({ proximo: fechaColombia(DIAS_ENTRE_TOQUES) }).eq("telefono", tel).eq("estado", "ACTIVO");
+        registrarAccionLead(tel, "seguimiento", "manual");
         console.log("[manual] recordatorio enviado a", m.nombre || tel);
       } else {
         await agente.from("seguimientos_manuales").update({ estado: "ERROR", error: String(e.error || "falló el envío").slice(0, 200) }).eq("id", m.id);
@@ -232,7 +234,7 @@ export async function enviarSeguimientos() {
   for (const s of due || []) {
     // ¿El cliente ya dijo que no, o Gloria lo descartó?
     const { data: conv } = await agente.from("conversaciones").select("lead_etapa, control_humano").eq("telefono", s.telefono).maybeSingle();
-    if (conv && conv.lead_etapa === "Descartado") {
+    if (conv && (conv.lead_etapa === "Descartado" || conv.lead_etapa === "Perdido")) {
       await agente.from("seguimientos_cotizacion").update({ estado: "DETENIDO" }).eq("id", s.id);
       continue;
     }
@@ -272,6 +274,7 @@ export async function enviarSeguimientos() {
         telefono: s.telefono, rol: "assistant",
         contenido: "Hola " + nombre + ", te saluda HondaSur 👋 Hace unos días te cotizamos " + s.moto + " y queremos saber si sigues interesado. Respóndenos por aquí y con gusto resolvemos tus dudas o te ayudamos a dar el paso 🏍 Si prefieres que no te escribamos más sobre esto, solo dínoslo.",
       });
+      registrarAccionLead(s.telefono, "seguimiento", "toque " + intentos);
       console.log("[seguimientos] toque", intentos, "→", s.nombre, "(" + s.telefono + ")");
     } else {
       console.error("[seguimientos] FALLÓ el envío a", s.telefono, "(¿plantilla seguimiento_cotizacion aprobada?)");
@@ -293,7 +296,7 @@ export async function marcarNoInteresado(telefono) {
   const tel = telWA(telefono) || telefono;
   const { data: segs } = await agente.from("seguimientos_cotizacion").select("prospecto_id").eq("telefono", tel);
   await agente.from("seguimientos_cotizacion").update({ estado: "DETENIDO" }).eq("telefono", tel).eq("estado", "ACTIVO");
-  await agente.from("conversaciones").upsert({ telefono: tel, lead_etapa: "Descartado" });
+  await agente.from("conversaciones").upsert({ telefono: tel, lead_etapa: "Perdido" });
   for (const s of segs || []) {
     await anotarCRM(s.prospecto_id, "El cliente respondió por WhatsApp que YA NO está interesado. Seguimiento detenido.", "PERDIDO");
   }
