@@ -42,6 +42,11 @@ export function extraerEventosMeta(body) {
       if (!sid) continue;
       // Mensajes que mandamos nosotros (eco) o eventos de lectura/entrega: ignorar
       if (ev.message?.is_echo || ev.read || ev.delivery) continue;
+      // ¿Viene de un anuncio pagado? (Click-to-Instagram / Click-to-Messenger)
+      const ref = ev.referral || ev.message?.referral || ev.postback?.referral || null;
+      const anuncio = ref && (ref.source === "ADS" || ref.ads_context_data || ref.ad_id)
+        ? { titulo: ref.ads_context_data?.ad_title || null, ref: ref.ref || null, ad_id: ref.ad_id || null, foto: ref.ads_context_data?.photo_url || null }
+        : null;
       let texto = null;
       if (ev.message?.text) texto = ev.message.text;
       else if (ev.postback?.title || ev.postback?.payload) texto = ev.postback.title || ev.postback.payload;
@@ -50,8 +55,8 @@ export function extraerEventosMeta(body) {
         const nombres = { image: "una imagen", video: "un video", audio: "un audio", file: "un archivo", share: "una publicación", story_mention: "una mención en historia", reel: "un reel", ig_reel: "un reel" };
         texto = `[El cliente envió ${nombres[t] || "un archivo"} que no puedo ver. Pídele que me lo describa en texto.]`;
       }
-      if (!texto) continue;
-      out.push({ clave: pref + sid, texto, canal });
+      if (!texto) { if (anuncio) out.push({ clave: pref + sid, texto: null, canal, anuncio }); continue; }
+      out.push({ clave: pref + sid, texto, canal, anuncio });
     }
   }
   return out;
