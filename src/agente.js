@@ -10,6 +10,7 @@ import {
   yaFuePasadoAntes,
   marcarClientePotencial,
   marcarGarantia,
+  contextoConversacion,
 } from "./memoria.js";
 import { notificarLeadCaliente, notificarGarantia } from "./notificar.js";
 // NUEVO — herramientas del taller (citas y tarifario de TallerNet)
@@ -22,6 +23,8 @@ import { HERRAMIENTA_NO_INTERESADO, marcarNoInteresado } from "./seguimientos.js
 import { HERRAMIENTA_NO_PROMOS, marcarNoPromociones, campanaVigente } from "./campanas.js";
 // NUEVO — canal del cliente (WhatsApp / Instagram / Facebook)
 import { esMeta, canalDe } from "./meta.js";
+// NUEVO — herramientas de venta: simulación de crédito, lista de espera, celular del cliente
+import { HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, simularCredito, anotarListaEspera, guardarCelular } from "./ventas.js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -131,6 +134,12 @@ export async function procesarMensaje(telefono, texto) {
   const textoPromo = await campanaVigente();   // promoción vigente (vacío si no hay)
   const porMeta = esMeta(telefono);
   const nombreCanal = canalDe(telefono) === "instagram" ? "Instagram" : "Facebook";
+  const ctx = porMeta ? await contextoConversacion(telefono) : {};
+  const textoAnuncio = ctx.anuncio
+    ? `\n\nORIGEN: este cliente llegó desde un ANUNCIO pagado en ${nombreCanal}. Datos del anuncio: "${ctx.anuncio}". ` +
+      `Si el título del anuncio deja claro el modelo, asume que pregunta por ESA moto: salúdalo con calidez, menciona que viste que viene del anuncio de esa moto y cotízala de una con consultar_motos_disponibles. ` +
+      `Si el título no permite saber el modelo, pregúntale de forma natural y humana cuál moto vio en el anuncio (sin menús numerados).`
+    : "";
   const textoCanal = porMeta
     ? `\n\nCANAL: este cliente te escribe por ${nombreCanal} (mensajes directos), NO por WhatsApp, y NO conoces su número de celular. ` +
       `Atiéndelo exactamente igual (motos, precios, promociones, taller, citas). ` +
@@ -138,7 +147,11 @@ export async function procesarMensaje(telefono, texto) {
       `(2) NO puedes consultar estados de crédito por este canal: si pregunta por su crédito o cuotas, dile con amabilidad que por seguridad le escriba a nuestro WhatsApp 312 721 7622 desde el número registrado en su crédito. ` +
       `(3) Escribe mensajes cortos (máximo unas 6 líneas); si necesitas decir más, divídelo en dos mensajes seguidos. ` +
       `(4) Si el cliente quiere recibir la cotización formal, separar la moto o seguir la gestión, invítalo a continuar por WhatsApp al 312 721 7622 (con gusto lo atienden ahí) sin dejar de responderle aquí. ` +
-      `(5) Si te envían una imagen o un audio, no los puedes ver: pídele que te lo cuente en texto.`
+      `(5) Si te envían una imagen o un audio, no los puedes ver: pídele que te lo cuente en texto. ` +
+      `(6) En este canal NO uses el menú numerado de bienvenida ni el del taller: habla como una persona, en frases cortas y cálidas. ` +
+      `Muchos clientes llegan desde anuncios y escriben solo "¿cuál es el precio?" o "info": en ese caso responde de forma humana, por ejemplo: ` +
+      `"¡Hola! 👋 Con gusto te cuento. ¿Cuál moto viste en el anuncio? Así te paso el precio exacto con papeles y la promo del mes." ` +
+      `Si por el anuncio ya sabes el modelo, no preguntes: cotízalo.` + textoAnuncio
     : "";
 
   const parametrosBase = {
@@ -178,6 +191,16 @@ export async function procesarMensaje(telefono, texto) {
       `Si nombra un modelo (aunque sea aproximado, ej. "la 125" o "la Dio"), cotízalo directo sin más preguntas previas. ` +
       `Solo si responde que no sabe o pide ayuda, pregunta entonces para qué la necesita (trabajo, ciudad, viajes, trocha) y su presupuesto aproximado, ` +
       `y recomienda máximo 2-3 modelos. ` +
+      `VENDEDOR EXPERTO (REGLA DE ORO DE VENTAS): cuando el cliente YA eligió o nombró una moto, esa es LA moto. NUNCA le preguntes para qué la va a usar, ` +
+      `NUNCA le digas que es "muy potente", "mucha moto" o "demasiado" para él, y NUNCA le ofrezcas otros modelos "más adecuados": el cliente ya decidió y tu trabajo es ayudarle a comprarla. ` +
+      `Véndesela con argumentos: destaca 2 o 3 fortalezas reales de ese modelo (usa las caracteristicas del catálogo: motor, frenos, consumo, comodidad, respaldo Honda, garantía, taller propio), ` +
+      `da el precio completo, la promoción si existe, y cierra con un siguiente paso concreto (simulación de cuotas, separarla, venir a verla). ` +
+      `Solo si el cliente PIDE comparar o pregunta "cuál me recomiendas", ahí sí ofreces una alternativa, y máximo una. ` +
+      `FINANCIACIÓN (cómo venderla): HondaSur tiene financiación PROPIA y también con BANCOS aliados; la aprobación y las condiciones dependen del perfil de riesgo de cada cliente. ` +
+      `Cuando el cliente pregunte por cuotas, crédito o "cómo quedaría", usa simular_credito con el total listo para rodar y la inicial que diga (si no dice, 20% como ejemplo) y preséntale las cuotas a 12, 24, 36 y 48 meses como ESTIMADAS. ` +
+      `PROHIBIDO decir la tasa de interés, porcentajes de interés o el costo total del crédito, aunque lo pida: eso se explica en el estudio de crédito en el almacén. ` +
+      `Requisitos que sí puedes mencionar si pregunta: cédula, carta laboral o soporte de ingresos y, según el caso, fiador. ` +
+      `CELULAR DEL CLIENTE: si en cualquier momento el cliente escribe un número de celular, guárdalo con guardar_celular_cliente (sobre todo en Instagram y Facebook). ` +
       `MENÚ DEL TALLER (OBLIGATORIO): la PRIMERA vez que el cliente mencione taller, cita, revisión, mantenimiento o un problema de su moto ` +
       `SIN decir todavía qué servicio específico quiere, tu respuesta DEBE incluir este menú numerado, tal cual, en líneas separadas:\n` +
       `"Con gusto 🛠 ¿Qué necesita tu moto?\n` +
@@ -234,7 +257,7 @@ export async function procesarMensaje(telefono, texto) {
           `TODO LO DEMÁS atiéndelo con normalidad: citas y servicios del taller, precios de mantenimiento, y preguntas generales. ` +
           `NO uses [HANDOFF] de nuevo.`
         : ""),
-    tools: [...HERRAMIENTAS_TALLER, HERRAMIENTA_LEAD, HERRAMIENTA_GARANTIA, ...(porMeta ? [] : [HERRAMIENTA_CARTERA]), HERRAMIENTA_NO_INTERESADO, HERRAMIENTA_NO_PROMOS], // taller + leads + garantías + crédito + seguimientos + promociones
+    tools: [...HERRAMIENTAS_TALLER, HERRAMIENTA_LEAD, HERRAMIENTA_GARANTIA, HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, ...(porMeta ? [] : [HERRAMIENTA_CARTERA]), HERRAMIENTA_NO_INTERESADO, HERRAMIENTA_NO_PROMOS], // taller + leads + garantías + crédito + seguimientos + promociones
   };
 
   let msg = await anthropic.messages.create({
@@ -262,6 +285,12 @@ export async function procesarMensaje(telefono, texto) {
         ? await marcarNoInteresado(telefono)
         : uso.name === "no_mas_promociones"
         ? await marcarNoPromociones(telefono)
+        : uso.name === "simular_credito"
+        ? await simularCredito(uso.input)
+        : uso.name === "anotar_lista_espera"
+        ? await anotarListaEspera(telefono, uso.input)
+        : uso.name === "guardar_celular_cliente"
+        ? await guardarCelular(telefono, uso.input)
         : uso.name === "pasar_garantia_a_asesora"
         ? await (async () => { const r = await marcarGarantia(telefono, uso.input); if (r.ok) notificarGarantia(telefono, uso.input).catch(() => {}); return r; })()
         : await ejecutarHerramientaTaller(uso.name, uso.input, telefono);
