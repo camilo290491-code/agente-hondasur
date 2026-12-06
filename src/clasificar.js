@@ -66,7 +66,7 @@ export async function clasificarConversaciones() {
     (msjs || []).forEach((m) => { if (m.telefono) tels.add(m.telefono); });
     Object.keys(fichas).forEach((t) => tels.add(t));
     const pendientes = [...tels]
-      .filter((t) => t && !String(t).startsWith("ig:"))
+      .filter((t) => t && !/^ig:[^0-9]/.test(String(t)))   // se saltan solo los registros manuales "ig:@usuario"; los chats reales de Instagram (ig:123…) sí se clasifican
       .map((t) => fichas[t] || { telefono: t, categoria: null, categoria_manual: false, nombre: null })
       .filter((c) => !c.categoria_manual && (!c.categoria || !c.nombre));
     if (!pendientes.length) return;
