@@ -4,7 +4,12 @@ import express from "express";
 import "dotenv/config";
 import { procesarMensaje } from "./agente.js";
 import { enviarWhatsApp } from "./whatsapp.js";
-import { iniciarEnvioManual } from "./memoria.js";
+import { iniciarEnvioManual, registrarCanal } from "./memoria.js";
+// NUEVO — Instagram y Facebook Messenger (misma app de Meta, mismo webhook)
+import { extraerEventosMeta, enviarMeta, escribiendoMeta, perfilMeta, esMeta } from "./meta.js";
+
+// Un solo "enviador": decide el canal por la clave (57300… = WhatsApp, ig:… = Instagram, fb:… = Facebook)
+const enviar = (clave, texto) => (esMeta(clave) ? enviarMeta(clave, texto) : enviarWhatsApp(clave, texto));
 // NUEVO — integración TallerNet
 import {
   iniciarEscuchaAprobaciones,
@@ -47,6 +52,20 @@ app.post("/webhook", async (req, res) => {
   res.sendStatus(200); // responder rápido a Meta
   let telFallback = null; // para poder avisarle al cliente si algo falla
   try {
+    // NUEVO — Instagram / Facebook Messenger: mismo cerebro, otra puerta
+    const eventosMeta = extraerEventosMeta(req.body);
+    if (eventosMeta) {
+      for (const ev of eventosMeta) {
+        telFallback = ev.clave;
+        console.log(`[${ev.canal}] ${ev.clave}: ${ev.texto.slice(0, 80)}`);
+        escribiendoMeta(ev.clave);
+        registrarCanal(ev.clave, ev.canal, () => perfilMeta(ev.clave));
+        const { respuesta } = await procesarMensaje(ev.clave, ev.texto);
+        if (respuesta) await enviarMeta(ev.clave, respuesta);
+      }
+      return;
+    }
+
     const entry = req.body.entry?.[0];
     const change = entry?.changes?.[0];
 
@@ -99,7 +118,7 @@ app.post("/webhook", async (req, res) => {
     // Blindaje: que un tropiezo interno NUNCA sea silencio para el cliente
     if (telFallback) {
       try {
-        await enviarWhatsApp(
+        await enviar(
           telFallback,
           "¡Ups! Se me enredó el sistema un momento 🙈 ¿Me repites tu mensaje, por favor? Ya te atiendo."
         );
@@ -206,7 +225,7 @@ app.listen(PORT, () => {
   console.log(`Servidor en puerto ${PORT}`);
   iniciarEscuchaAprobaciones(); // detecta cotizaciones creadas en TallerNet
   iniciarRecordatoriosCitas();  // recordatorio de cita el día anterior
-  iniciarEnvioManual(enviarWhatsApp); // mensajes escritos desde el Centro de Chats
+  iniciarEnvioManual(enviar); // mensajes escritos desde el Centro de Chats
   iniciarAvisosMotoLista();           // NUEVO — aviso al cliente cuando su moto está lista
   iniciarRecordatoriosCartera();      // NUEVO — recordatorios de pago de CarteraNet
   iniciarClasificacion();             // NUEVO — separa chats de ventas, taller y cartera
