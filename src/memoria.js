@@ -257,3 +257,24 @@ export async function marcarGarantia(telefono, info = {}) {
     nota: "Caso de garantía registrado y pasado a una asesora. Despídete en UNA frase amable diciéndole que una asesora revisará su caso y le escribirá por este mismo chat en horario de atención. NO agendes cita, NO prometas que la garantía será aprobada ni des diagnósticos.",
   };
 }
+
+// NUEVO — Registra el canal (instagram / facebook) y el nombre de perfil de una conversación.
+// `obtenerNombre` es una función async que consulta el nombre en Meta solo si aún no lo tenemos.
+export async function registrarCanal(clave, canal, obtenerNombre) {
+  if (!USAR_SUPABASE) return;
+  try {
+    const { data } = await supabase
+      .from("conversaciones").select("canal, nombre").eq("telefono", clave).maybeSingle();
+    const cambios = {};
+    if (!data || data.canal !== canal) cambios.canal = canal;
+    if (!data?.nombre && typeof obtenerNombre === "function") {
+      const n = await obtenerNombre();
+      if (n) cambios.nombre = n;
+    }
+    if (Object.keys(cambios).length) {
+      await supabase.from("conversaciones").upsert({ telefono: clave, ...cambios });
+    }
+  } catch (e) {
+    console.error("[memoria] registrarCanal:", e?.message);
+  }
+}
