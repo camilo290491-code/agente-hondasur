@@ -11,6 +11,7 @@ import {
   marcarClientePotencial,
   marcarGarantia,
   contextoConversacion,
+  registrarAccionLead,
 } from "./memoria.js";
 import { notificarLeadCaliente, notificarGarantia } from "./notificar.js";
 // NUEVO — herramientas del taller (citas y tarifario de TallerNet)
@@ -151,7 +152,14 @@ export async function procesarMensaje(telefono, texto) {
       `(6) En este canal NO uses el menú numerado de bienvenida ni el del taller: habla como una persona, en frases cortas y cálidas. ` +
       `Muchos clientes llegan desde anuncios y escriben solo "¿cuál es el precio?" o "info": en ese caso responde de forma humana, por ejemplo: ` +
       `"¡Hola! 👋 Con gusto te cuento. ¿Cuál moto viste en el anuncio? Así te paso el precio exacto con papeles y la promo del mes." ` +
-      `Si por el anuncio ya sabes el modelo, no preguntes: cotízalo.` + textoAnuncio
+      `Si por el anuncio ya sabes el modelo, no preguntes: cotízalo.` +
+      (ctx.celular_vinculado
+        ? ` (7) Este cliente YA te dio su celular (${ctx.celular_vinculado}): no se lo vuelvas a pedir.`
+        : ` (7) CAPTAR EL CELULAR SIN INSISTIR: tu meta comercial es pasar la conversación a WhatsApp, pero sin presionar. Pídelo solo en un momento natural y como un beneficio para él: ` +
+          `después de darle el precio o las cuotas ("¿Quieres que te envíe la cotización completa con fotos por WhatsApp? Si me dejas tu número te la mando 😊"), ` +
+          `o cuando quiera separar, agendar, anotarse en lista de espera o ver financiación. Máximo DOS veces en toda la conversación y nunca en dos mensajes seguidos; ` +
+          `si lo ignora o dice que no, sigue atendiéndolo igual de bien por aquí. En cuanto te dé el número, guárdalo con guardar_celular_cliente y confírmale que le escribirás por WhatsApp.`) +
+      textoAnuncio
     : "";
 
   const parametrosBase = {
@@ -295,6 +303,16 @@ export async function procesarMensaje(telefono, texto) {
         ? await (async () => { const r = await marcarGarantia(telefono, uso.input); if (r.ok) notificarGarantia(telefono, uso.input).catch(() => {}); return r; })()
         : await ejecutarHerramientaTaller(uso.name, uso.input, telefono);
       console.log("[herramienta]", uso.name, JSON.stringify(salida).slice(0, 200));
+      // Gestión del lead para el embudo (no bloquea la respuesta)
+      try {
+        const okSalida = salida && salida.ok !== false && !salida.error;
+        if (uso.name === "consultar_motos_disponibles" && uso.input?.modelo) registrarAccionLead(telefono, "cotizo", uso.input.modelo);
+        else if (uso.name === "simular_credito" && okSalida) registrarAccionLead(telefono, "cuotas", uso.input?.modelo);
+        else if (uso.name === "agendar_cita_taller" && okSalida) registrarAccionLead(telefono, "cita", uso.input?.fecha);
+        else if (uso.name === "anotar_lista_espera" && okSalida) registrarAccionLead(telefono, "lista_espera", uso.input?.modelo);
+        else if (uso.name === "guardar_celular_cliente" && okSalida) registrarAccionLead(telefono, "celular", uso.input?.celular);
+        else if (uso.name === "marcar_cliente_potencial") registrarAccionLead(telefono, "lead", uso.input?.moto);
+      } catch {}
       resultados.push({
         type: "tool_result",
         tool_use_id: uso.id,
