@@ -295,3 +295,22 @@ export async function contextoConversacion(telefono) {
   const { data } = await supabase.from("conversaciones").select("anuncio, anuncio_at, celular_vinculado, nombre").eq("telefono", telefono).maybeSingle();
   return data || {};
 }
+
+
+// ── Gestión del lead (embudo): registra lo que hizo el agente y avanza la etapa ──
+// accion: "cotizo" | "cuotas" | "cita" | "lista_espera" | "celular" | "seguimiento" | "lead"
+const ETAPA_POR_ACCION = { cotizo: "Cotizado", cuotas: "Cotizado" };
+const ORDEN_ETAPA = { "Nuevo": 0, "En gestión": 1, "Cotizado": 2, "Visita": 3, "Vendido": 4, "Perdido": 5 };
+export async function registrarAccionLead(clave, accion, detalle) {
+  if (!USAR_SUPABASE || !clave) return;
+  try {
+    const { data } = await supabase.from("conversaciones").select("lead_acciones, es_lead, lead_etapa").eq("telefono", clave).maybeSingle();
+    const lista = Array.isArray(data?.lead_acciones) ? data.lead_acciones : [];
+    lista.push({ a: accion, d: detalle ? String(detalle).slice(0, 60) : undefined, at: new Date().toISOString() });
+    const cambios = { telefono: clave, lead_acciones: lista.slice(-40) };
+    const nueva = ETAPA_POR_ACCION[accion];
+    const actual = data?.lead_etapa || "Nuevo";
+    if (data?.es_lead && nueva && (ORDEN_ETAPA[actual] ?? 0) < ORDEN_ETAPA[nueva]) cambios.lead_etapa = nueva;
+    await supabase.from("conversaciones").upsert(cambios);
+  } catch (e) { console.warn("[lead] no se pudo registrar acción:", e.message); }
+}
