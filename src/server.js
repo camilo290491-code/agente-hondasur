@@ -4,7 +4,7 @@ import express from "express";
 import "dotenv/config";
 import { procesarMensaje } from "./agente.js";
 import { enviarWhatsApp } from "./whatsapp.js";
-import { iniciarEnvioManual, registrarCanal } from "./memoria.js";
+import { iniciarEnvioManual, registrarCanal, guardarAnuncio } from "./memoria.js";
 // NUEVO — Instagram y Facebook Messenger (misma app de Meta, mismo webhook)
 import { extraerEventosMeta, enviarMeta, escribiendoMeta, perfilMeta, esMeta } from "./meta.js";
 
@@ -57,6 +57,8 @@ app.post("/webhook", async (req, res) => {
     if (eventosMeta) {
       for (const ev of eventosMeta) {
         telFallback = ev.clave;
+        if (ev.anuncio) await guardarAnuncio(ev.clave, ev.anuncio);
+        if (!ev.texto) continue;   // solo era el aviso de "viene de un anuncio"
         console.log(`[${ev.canal}] ${ev.clave}: ${ev.texto.slice(0, 80)}`);
         escribiendoMeta(ev.clave);
         registrarCanal(ev.clave, ev.canal, () => perfilMeta(ev.clave));
