@@ -276,7 +276,7 @@ export async function ejecutarHerramientaTaller(nombre, input, telefonoWa) {
     if (nombre === "consultar_motos_disponibles") {
       const { data, error } = await taller
         .from("motos_catalogo")
-        .select("nombre, categoria, precio, precio_promo, promo_texto, precio_papeles, bono_soat, colores, caracteristicas")
+        .select("nombre, categoria, precio, precio_promo, promo_texto, precio_papeles, bono_soat, colores, caracteristicas, lista_espera, espera_meses")
         .eq("activo", true)
         .order("orden");
       if (error) return { error: error.message };
@@ -296,13 +296,14 @@ export async function ejecutarHerramientaTaller(nombre, input, telefonoWa) {
         ...(m.promo_texto ? { promo: m.promo_texto } : {}),
         ...(m.colores ? { colores: m.colores } : {}),
         ...(m.caracteristicas
-          ? { caracteristicas: String(m.caracteristicas).split("\n").filter((l) => l.trim() && !l.trim().startsWith("#")).slice(0, 4) }
+          ? { caracteristicas: String(m.caracteristicas).split("\n").filter((l) => l.trim() && !l.trim().startsWith("#")).slice(0, 6) }
           : {}),
+        ...(m.lista_espera ? { lista_espera: true, tiempo_espera: (m.espera_meses ? `aprox. ${m.espera_meses} meses` : "por confirmar") } : {}),
       };});
       return {
         motos,
         nota:
-          "Precios de contado con IVA, catálogo vigente. Cotiza SIEMPRE los tres números: precio (con promoción si existe), papeles y total_listo_para_rodar. Si el modelo trae bono_soat, el campo papeles YA tiene el bono descontado: menciónalo como beneficio (ej. 'los papeles te quedan en X gracias al bono SOAT de −Y de este mes'). Si una moto tiene precio_promocion o promo, preséntala como oferta del mes. Si papeles no aparece en un modelo, da el precio y di que el valor exacto de papeles lo confirma un asesor. Si el modelo no aparece en el catálogo, dile que lo consultas con un asesor; no inventes precios.",
+          "Precios de contado con IVA, catálogo vigente. Cotiza SIEMPRE los tres números: precio (con promoción si existe), papeles y total_listo_para_rodar. Si el modelo trae bono_soat, el campo papeles YA tiene el bono descontado: menciónalo como beneficio (ej. 'los papeles te quedan en X gracias al bono SOAT de −Y de este mes'). Si una moto tiene precio_promocion o promo, preséntala como oferta del mes. Si papeles no aparece en un modelo, da el precio y di que el valor exacto de papeles lo confirma un asesor. Si el modelo no aparece en el catálogo, dile que lo consultas con un asesor; no inventes precios. LISTA DE ESPERA: si un modelo trae lista_espera=true, no hay unidades de entrega inmediata: cotízalo normal, explica el tiempo_espera y ofrece anotarlo en la lista de espera pidiendo nombre completo, cédula, celular y color (herramienta anotar_lista_espera).",
       };
     }
 
