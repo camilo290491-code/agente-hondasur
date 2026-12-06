@@ -20,6 +20,8 @@ import { HERRAMIENTA_CARTERA, consultarEstadoCredito } from "./cartera.js";
 import { HERRAMIENTA_NO_INTERESADO, marcarNoInteresado } from "./seguimientos.js";
 // NUEVO — promociones a clientes (bono de accesorios) y respeto a quien no quiere publicidad
 import { HERRAMIENTA_NO_PROMOS, marcarNoPromociones, campanaVigente } from "./campanas.js";
+// NUEVO — canal del cliente (WhatsApp / Instagram / Facebook)
+import { esMeta, canalDe } from "./meta.js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -127,6 +129,17 @@ export async function procesarMensaje(telefono, texto) {
   const fechaISO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 
   const textoPromo = await campanaVigente();   // promoción vigente (vacío si no hay)
+  const porMeta = esMeta(telefono);
+  const nombreCanal = canalDe(telefono) === "instagram" ? "Instagram" : "Facebook";
+  const textoCanal = porMeta
+    ? `\n\nCANAL: este cliente te escribe por ${nombreCanal} (mensajes directos), NO por WhatsApp, y NO conoces su número de celular. ` +
+      `Atiéndelo exactamente igual (motos, precios, promociones, taller, citas). ` +
+      `Reglas propias de este canal: (1) ANTES de agendar una cita pídele su número de celular y pásalo en el campo celular de agendar_cita_taller; sin celular no agendes. ` +
+      `(2) NO puedes consultar estados de crédito por este canal: si pregunta por su crédito o cuotas, dile con amabilidad que por seguridad le escriba a nuestro WhatsApp 312 721 7622 desde el número registrado en su crédito. ` +
+      `(3) Escribe mensajes cortos (máximo unas 6 líneas); si necesitas decir más, divídelo en dos mensajes seguidos. ` +
+      `(4) Si el cliente quiere recibir la cotización formal, separar la moto o seguir la gestión, invítalo a continuar por WhatsApp al 312 721 7622 (con gusto lo atienden ahí) sin dejar de responderle aquí. ` +
+      `(5) Si te envían una imagen o un audio, no los puedes ver: pídele que te lo cuente en texto.`
+    : "";
 
   const parametrosBase = {
     model: "claude-sonnet-4-6",
@@ -213,7 +226,7 @@ export async function procesarMensaje(telefono, texto) {
       `SEGUIMIENTO DE COTIZACIONES: a algunos clientes les enviamos un mensaje preguntando si siguen interesados en una moto o crédito que cotizaron en el almacén. ` +
       `Si el cliente responde que YA NO le interesa, que lo compró en otro lado, o pide que no le escribamos más de eso, usa cliente_no_interesado y despídete con amabilidad ` +
       `dejando la puerta abierta. Si responde que SÍ sigue interesado, atiéndelo con normalidad: resuelve dudas, cotiza con las herramientas e invítalo al almacén.` +
-      textoPromo +
+      textoPromo + textoCanal +
       (enModoAsesor
         ? `\n\nMODO ASESOR ACTIVO: este cliente ya fue transferido a un asesor comercial humano para su compra de moto. ` +
           `NO cotices motos, NO negocies precios de motos ni gestiones la compra: eso lo hace el asesor, que lo contactará pronto. ` +
@@ -221,7 +234,7 @@ export async function procesarMensaje(telefono, texto) {
           `TODO LO DEMÁS atiéndelo con normalidad: citas y servicios del taller, precios de mantenimiento, y preguntas generales. ` +
           `NO uses [HANDOFF] de nuevo.`
         : ""),
-    tools: [...HERRAMIENTAS_TALLER, HERRAMIENTA_LEAD, HERRAMIENTA_GARANTIA, HERRAMIENTA_CARTERA, HERRAMIENTA_NO_INTERESADO, HERRAMIENTA_NO_PROMOS], // taller + leads + garantías + crédito + seguimientos + promociones
+    tools: [...HERRAMIENTAS_TALLER, HERRAMIENTA_LEAD, HERRAMIENTA_GARANTIA, ...(porMeta ? [] : [HERRAMIENTA_CARTERA]), HERRAMIENTA_NO_INTERESADO, HERRAMIENTA_NO_PROMOS], // taller + leads + garantías + crédito + seguimientos + promociones
   };
 
   let msg = await anthropic.messages.create({
