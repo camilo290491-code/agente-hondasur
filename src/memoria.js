@@ -278,3 +278,20 @@ export async function registrarCanal(clave, canal, obtenerNombre) {
     console.error("[memoria] registrarCanal:", e?.message);
   }
 }
+
+// NUEVO — Origen por anuncio pagado (Instagram/Facebook Ads): se guarda en la conversación
+// para que el agente sepa de qué moto viene el cliente durante toda la charla.
+export async function guardarAnuncio(clave, anuncio) {
+  if (!USAR_SUPABASE || !anuncio) return;
+  try {
+    const texto = [anuncio.titulo, anuncio.ref ? "ref:" + anuncio.ref : null, anuncio.ad_id ? "ad:" + anuncio.ad_id : null].filter(Boolean).join(" · ").slice(0, 300);
+    if (!texto) return;
+    await supabase.from("conversaciones").upsert({ telefono: clave, anuncio: texto, anuncio_at: new Date().toISOString() });
+    console.log("[anuncio]", clave, "→", texto);
+  } catch (e) { console.error("[memoria] guardarAnuncio:", e?.message); }
+}
+export async function contextoConversacion(telefono) {
+  if (!USAR_SUPABASE) return {};
+  const { data } = await supabase.from("conversaciones").select("anuncio, anuncio_at, celular_vinculado, nombre").eq("telefono", telefono).maybeSingle();
+  return data || {};
+}
