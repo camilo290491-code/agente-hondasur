@@ -114,6 +114,7 @@ export const HERRAMIENTAS_TALLER = [
         modelo: { type: "string", description: "Modelo de la moto, ej. CB 125F, Dio, XR 150L" },
         kilometraje: { type: "number", description: "Kilometraje actual de la moto" },
         placa: { type: "string", description: "Placa de la moto (si la tiene a la mano)" },
+        celular: { type: "string", description: "Número de celular del cliente. OBLIGATORIO cuando el chat es por Instagram o Facebook (ahí no conocemos su número); por WhatsApp no hace falta." },
       },
       required: ["fecha", "hora", "cliente", "codigo_servicio", "modelo", "kilometraje"],
     },
@@ -236,6 +237,16 @@ export async function ejecutarHerramientaTaller(nombre, input, telefonoWa) {
         };
       }
       input.hora = horaNorm;
+      // Teléfono de la cita: el de WhatsApp si el chat es por WhatsApp; si es Instagram/Facebook, el celular que dio el cliente
+      let telCita = /^\d{10,13}$/.test(String(telefonoWa || "")) ? telefonoWa : null;
+      if (!telCita && input.celular) {
+        let d = String(input.celular).replace(/\D/g, "");
+        if (d.length === 10 && d.startsWith("3")) d = "57" + d;
+        if (/^\d{10,13}$/.test(d)) telCita = d;
+      }
+      if (!telCita && !/^\d{10,13}$/.test(String(telefonoWa || ""))) {
+        return { error: "Falta el número de celular del cliente. Pídeselo y vuelve a agendar con el campo celular." };
+      }
       const { holgura } = await configTaller();
       const { data, error } = await taller
         .from("citas")
@@ -243,7 +254,7 @@ export async function ejecutarHerramientaTaller(nombre, input, telefonoWa) {
           fecha: input.fecha,
           hora_inicio: input.hora,
           cliente: input.cliente,
-          telefono: telefonoWa || null,
+          telefono: telCita,
           placa: (input.placa || "").toUpperCase() || null,
           servicio_id: serv.id,
           estado: "Agendada",
