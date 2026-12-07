@@ -5,6 +5,8 @@
 //                                enlaza con su chat de WhatsApp si existe
 import { createClient } from "@supabase/supabase-js";
 import { canalDe, esMeta } from "./meta.js";
+import { normalizarHora } from "./tallernet.js";
+import { enviarWhatsAppPlantilla } from "./whatsapp.js";
 
 const sb =
   process.env.SUPABASE_URL && process.env.SUPABASE_KEY
@@ -130,7 +132,7 @@ export async function anotarListaEspera(clave, input) {
   if (error) return { error: error.message };
   // De paso: guardar el celular en la conversación y marcar potencial
   await guardarCelular(clave, { celular: cel, nombre: fila.nombre });
-  await sb.from("conversaciones").upsert({ telefono: clave, es_lead: true, lead_etapa: "En gestión", lead_moto: fila.modelo, lead_resumen: `Lista de espera ${fila.modelo} · color ${fila.color}`, lead_marcado_at: new Date().toISOString(), ...(fila.nombre ? { nombre: fila.nombre } : {}) });
+  await sb.from("conversaciones").upsert({ telefono: clave, es_lead: true, lead_etapa: "Cotizado", lead_moto: fila.modelo, lead_resumen: `Lista de espera ${fila.modelo} · color ${fila.color}`, lead_marcado_at: new Date().toISOString(), ...(fila.nombre ? { nombre: fila.nombre } : {}) });
   return {
     ok: true,
     numero_en_lista: data.id,
@@ -160,4 +162,150 @@ export async function guardarCelular(clave, input) {
   }
   console.log("[ventas] celular guardado", clave, "→", cel, enlazado ? "(enlazado con WhatsApp)" : "");
   return { ok: true, celular: cel, enlazado_con_whatsapp: enlazado, nota: "Celular guardado. Confírmalo al cliente en una frase corta y sigue con lo que estaban hablando." };
+}
+
+
+// ─────────────────────────────────────────────────────────────
+// CIERRE DE VENTA 1 — Cita en el local (ver y probar la moto con un asesor)
+// ─────────────────────────────────────────────────────────────
+export const HERRAMIENTA_VISITA = {
+  name: "agendar_visita_local",
+  description:
+    "Agenda una CITA EN EL LOCAL de HondaSur para que el cliente venga a ver y probar la moto con un asesor (NO es cita de taller). Úsala solo cuando el cliente ya aceptó venir y te dio día, hora, su nombre y su celular. Horario: lunes a jueves 9:00-17:30, viernes 9:00-17:00, sábados 9:00-13:00, domingos cerrado. Después de agendar confírmale día, hora y dirección (Cra. 50 #125 Sur-104, Caldas) y dile que le recordaremos por WhatsApp.",
+  input_schema: {
+    type: "object",
+    properties: {
+      fecha: { type: "string", description: "Fecha YYYY-MM-DD" },
+      hora: { type: "string", description: "Hora como la dijo el cliente (10, 10 am, 3 de la tarde, 9:30)" },
+      nombre: { type: "string", description: "Nombre del cliente" },
+      celular: { type: "string", description: "Celular del cliente (10 dígitos)" },
+      modelo: { type: "string", description: "Moto que viene a ver" },
+    },
+    required: ["fecha", "hora", "nombre", "celular", "modelo"],
+  },
+};
+
+const HORARIO_LOCAL = { 1: ["09:00", "17:30"], 2: ["09:00", "17:30"], 3: ["09:00", "17:30"], 4: ["09:00", "17:30"], 5: ["09:00", "17:00"], 6: ["09:00", "13:00"], 0: null };
+function diaSemanaCol(fechaISO) {
+  // día de la semana (0=domingo) de una fecha YYYY-MM-DD, sin líos de zona horaria
+  const [y, m, d] = String(fechaISO).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+function hoyColombia() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+}
+
+export async function agendarVisitaLocal(clave, input) {
+  if (!sb) return { error: "Sin base de datos." };
+  const fecha = String(input.fecha || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { error: "La fecha debe ser YYYY-MM-DD." };
+  if (fecha < hoyColombia()) return { error: "Esa fecha ya pasó. Pide una fecha de hoy en adelante." };
+  const hora = normalizarHora(input.hora);
+  if (!hora) return { error: "No entendí la hora. Pídela de nuevo (ej. 10, 10 am, 3 de la tarde)." };
+  const rango = HORARIO_LOCAL[diaSemanaCol(fecha)];
+  if (!rango) return { error: "Los domingos el local está cerrado. Ofrece otro día." };
+  if (hora < rango[0] || hora > rango[1]) return { error: `Ese día atendemos de ${rango[0]} a ${rango[1]}. Ofrece una hora dentro de ese horario.` };
+  const cel = normalizarCelular(input.celular);
+  if (!cel) return { error: "El celular no es válido: debe tener 10 dígitos y empezar por 3. Pídeselo de nuevo." };
+  const fila = {
+    fecha, hora,
+    nombre: String(input.nombre || "").trim(),
+    celular: cel,
+    modelo: String(input.modelo || "").trim(),
+    canal: canalDe(clave),
+    clave_chat: clave,
+  };
+  const { data: ya } = await sb.from("visitas_local").select("id, fecha, hora").eq("clave_chat", clave).eq("estado", "PROGRAMADA").gte("fecha", hoyColombia()).maybeSingle();
+  if (ya) {
+    await sb.from("visitas_local").update({ fecha, hora, modelo: fila.modelo, nombre: fila.nombre, celular: cel }).eq("id", ya.id);
+  } else {
+    const { error } = await sb.from("visitas_local").insert(fila);
+    if (error) return { error: error.message };
+  }
+  await guardarCelular(clave, { celular: cel, nombre: fila.nombre });
+  await sb.from("conversaciones").upsert({ telefono: clave, es_lead: true, lead_etapa: "Cita en local", lead_moto: fila.modelo, lead_resumen: `Cita en el local ${fecha} ${hora} · ${fila.modelo}`, lead_marcado_at: new Date().toISOString(), ...(fila.nombre ? { nombre: fila.nombre } : {}) });
+  return {
+    ok: true, fecha, hora, reprogramada: !!ya,
+    nota: "Cita agendada. Confírmale al cliente el día y la hora en palabras (ej. 'el martes 9 a las 10 de la mañana'), la dirección Cra. 50 #125 Sur-104 en Caldas, y dile que ese día le recordamos por WhatsApp. Si quiere traer la cédula para adelantar el estudio de crédito, mejor.",
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// CIERRE DE VENTA 2 — Estudio de crédito (pre-solicitud por chat)
+// ─────────────────────────────────────────────────────────────
+export const HERRAMIENTA_ESTUDIO = {
+  name: "iniciar_estudio_credito",
+  description:
+    "Registra la SOLICITUD DE ESTUDIO DE CRÉDITO de un cliente que quiere financiar la moto. Úsala solo cuando el cliente diga que quiere que le estudien el crédito y te haya dado: nombre completo, cédula, celular, moto, a qué se dedica (empleado, independiente, pensionado…) y una inicial aproximada si la tiene. Es un registro interno para que el equipo de crédito lo revise; NO prometas aprobación ni digas tasas.",
+  input_schema: {
+    type: "object",
+    properties: {
+      nombre: { type: "string" },
+      cedula: { type: "string" },
+      celular: { type: "string" },
+      modelo: { type: "string", description: "Moto que quiere financiar" },
+      ocupacion: { type: "string", description: "Empleado, independiente, pensionado, etc." },
+      inicial: { type: "number", description: "Inicial aproximada en pesos, si la dijo" },
+      nota: { type: "string", description: "Cualquier dato útil que haya dado (antigüedad laboral, ciudad, si tiene fiador…)" },
+    },
+    required: ["nombre", "cedula", "celular", "modelo", "ocupacion"],
+  },
+};
+
+export async function iniciarEstudioCredito(clave, input) {
+  if (!sb) return { error: "Sin base de datos." };
+  const cel = normalizarCelular(input.celular);
+  if (!cel) return { error: "El celular no es válido: debe tener 10 dígitos y empezar por 3. Pídeselo de nuevo." };
+  const ced = String(input.cedula || "").replace(/\D/g, "");
+  if (ced.length < 6) return { error: "La cédula no parece válida. Pídesela de nuevo (solo números)." };
+  const fila = {
+    nombre: String(input.nombre || "").trim(), cedula: ced, celular: cel,
+    modelo: String(input.modelo || "").trim(), ocupacion: String(input.ocupacion || "").trim(),
+    inicial: input.inicial ? Math.round(Number(input.inicial)) : null,
+    nota: input.nota ? String(input.nota).slice(0, 300) : null,
+    canal: canalDe(clave), clave_chat: clave,
+  };
+  const { data: ya } = await sb.from("solicitudes_credito").select("id").eq("cedula", ced).eq("estado", "POR REVISAR").maybeSingle();
+  if (ya) await sb.from("solicitudes_credito").update(fila).eq("id", ya.id);
+  else { const { error } = await sb.from("solicitudes_credito").insert(fila); if (error) return { error: error.message }; }
+  await guardarCelular(clave, { celular: cel, nombre: fila.nombre });
+  await sb.from("conversaciones").upsert({ telefono: clave, es_lead: true, lead_etapa: "En estudio de crédito", lead_moto: fila.modelo, lead_resumen: `Estudio de crédito ${fila.modelo} · ${fila.ocupacion}`, lead_marcado_at: new Date().toISOString(), ...(fila.nombre ? { nombre: fila.nombre } : {}) });
+  return {
+    ok: true,
+    nota: "Solicitud registrada. Dile al cliente que el equipo de crédito revisa su caso y le escribe por WhatsApp (en horario de atención) para confirmarle los documentos: cédula y soporte de ingresos (carta laboral, desprendibles o extractos). Aclara que la aprobación y las condiciones dependen del estudio. NO digas tasas ni prometas aprobación.",
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Recordatorio de la cita en el local: el mismo día, desde las 8 am Colombia.
+// Primero intenta mensaje normal (ventana de 24 h); si falla, usa la plantilla
+// recordatorio_cita (nombre, fecha, hora, servicio) ya aprobada para el taller.
+// ─────────────────────────────────────────────────────────────
+export function iniciarRecordatoriosVisitas(enviar) {
+  if (!sb) return;
+  const horaCol = () => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Bogota", hour: "numeric", hour12: false }).format(new Date()));
+  async function correr() {
+    try {
+      if (horaCol() < 8) return;
+      const { data } = await sb.from("visitas_local").select("*").eq("estado", "PROGRAMADA").eq("fecha", hoyColombia()).eq("recordatorio_enviado", false).limit(50);
+      for (const v of data || []) {
+        const nombre = String(v.nombre || "").split(/\s+/)[0] || "";
+        const texto = `Hola ${nombre} 👋 Te recordamos tu cita de hoy a las ${v.hora} en HondaSur (Cra. 50 #125 Sur-104, Caldas) para ver la ${v.modelo}. Te esperamos 🏍 Si necesitas cambiar la hora, respóndenos por aquí.`;
+        let ok = false;
+        try { const r = await enviar(v.celular, texto); ok = r !== false && !(r && r.ok === false); } catch { ok = false; }
+        if (!ok && v.celular) {
+          const idioma = process.env.TEMPLATE_IDIOMA || "es_CO";
+          const e = await enviarWhatsAppPlantilla(v.celular, process.env.TEMPLATE_RECORDATORIO || "recordatorio_cita", idioma, [v.nombre || "cliente", v.fecha, v.hora, "ver la " + v.modelo + " en el almacén"], []);
+          ok = !!e.ok;
+        }
+        if (ok && v.clave_chat && esMeta(v.clave_chat)) { try { await enviar(v.clave_chat, texto); } catch {} }
+        await sb.from("visitas_local").update({ recordatorio_enviado: true, recordatorio_at: new Date().toISOString(), recordatorio_ok: ok }).eq("id", v.id);
+        if (ok) await sb.from("mensajes").insert({ telefono: v.celular, rol: "assistant", contenido: texto });
+        console.log("[visitas] recordatorio", ok ? "enviado" : "FALLÓ", "→", v.nombre, v.hora);
+      }
+    } catch (e) { console.error("[visitas] recordatorios:", e?.message); }
+  }
+  correr();
+  setInterval(correr, 15 * 60 * 1000);
+  console.log("[visitas] recordatorios de citas en el local activos");
 }
