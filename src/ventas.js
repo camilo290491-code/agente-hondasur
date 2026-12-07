@@ -171,17 +171,17 @@ export async function guardarCelular(clave, input) {
 export const HERRAMIENTA_VISITA = {
   name: "agendar_visita_local",
   description:
-    "Agenda una CITA EN EL LOCAL de HondaSur para que el cliente venga a ver y probar la moto con un asesor (NO es cita de taller). Úsala solo cuando el cliente ya aceptó venir y te dio día, hora, su nombre y su celular. Horario: lunes a jueves 9:00-17:30, viernes 9:00-17:00, sábados 9:00-13:00, domingos cerrado. Después de agendar confírmale día, hora y dirección (Cra. 50 #125 Sur-104, Caldas) y dile que le recordaremos por WhatsApp.",
+    "Registra que el cliente VA A VENIR AL LOCAL de HondaSur a ver o probar la moto (NO es cita de taller). Úsala SIEMPRE que el cliente diga que va a ir, pasar, visitar o conocer la moto en el almacén: primero pídele día y hora (y nombre y celular si no los tienes); si no quiere fijar hora o dice 'paso cualquier día', regístralo IGUAL con los datos que tengas (fecha u hora pueden ir vacías). Horario: lunes a jueves 9:00-17:30, viernes 9:00-17:00, sábados 9:00-13:00, domingos cerrado. Después confírmale la dirección (Cra. 50 #125 Sur-104, Caldas) y, si dio hora, dile que le recordaremos por WhatsApp.",
   input_schema: {
     type: "object",
     properties: {
-      fecha: { type: "string", description: "Fecha YYYY-MM-DD" },
-      hora: { type: "string", description: "Hora como la dijo el cliente (10, 10 am, 3 de la tarde, 9:30)" },
-      nombre: { type: "string", description: "Nombre del cliente" },
-      celular: { type: "string", description: "Celular del cliente (10 dígitos)" },
+      fecha: { type: "string", description: "Fecha YYYY-MM-DD si la dio; vacío si no la fijó" },
+      hora: { type: "string", description: "Hora como la dijo el cliente (10, 10 am, 3 de la tarde, 9:30); vacío si no la fijó" },
+      nombre: { type: "string", description: "Nombre del cliente si lo dio" },
+      celular: { type: "string", description: "Celular del cliente (10 dígitos) si lo dio" },
       modelo: { type: "string", description: "Moto que viene a ver" },
     },
-    required: ["fecha", "hora", "nombre", "celular", "modelo"],
+    required: ["modelo"],
   },
 };
 
@@ -197,16 +197,19 @@ function hoyColombia() {
 
 export async function agendarVisitaLocal(clave, input) {
   if (!sb) return { error: "Sin base de datos." };
-  const fecha = String(input.fecha || "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { error: "La fecha debe ser YYYY-MM-DD." };
-  if (fecha < hoyColombia()) return { error: "Esa fecha ya pasó. Pide una fecha de hoy en adelante." };
-  const hora = normalizarHora(input.hora);
-  if (!hora) return { error: "No entendí la hora. Pídela de nuevo (ej. 10, 10 am, 3 de la tarde)." };
-  const rango = HORARIO_LOCAL[diaSemanaCol(fecha)];
-  if (!rango) return { error: "Los domingos el local está cerrado. Ofrece otro día." };
-  if (hora < rango[0] || hora > rango[1]) return { error: `Ese día atendemos de ${rango[0]} a ${rango[1]}. Ofrece una hora dentro de ese horario.` };
-  const cel = normalizarCelular(input.celular);
-  if (!cel) return { error: "El celular no es válido: debe tener 10 dígitos y empezar por 3. Pídeselo de nuevo." };
+  let fecha = String(input.fecha || "").slice(0, 10) || null;
+  if (fecha && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { error: "La fecha debe ser YYYY-MM-DD." };
+  if (fecha && fecha < hoyColombia()) return { error: "Esa fecha ya pasó. Pide una fecha de hoy en adelante." };
+  let hora = input.hora ? normalizarHora(input.hora) : null;
+  if (input.hora && !hora) return { error: "No entendí la hora. Pídela de nuevo (ej. 10, 10 am, 3 de la tarde)." };
+  if (fecha) {
+    const rango = HORARIO_LOCAL[diaSemanaCol(fecha)];
+    if (!rango) return { error: "Los domingos el local está cerrado. Ofrece otro día." };
+    if (hora && (hora < rango[0] || hora > rango[1])) return { error: `Ese día atendemos de ${rango[0]} a ${rango[1]}. Ofrece una hora dentro de ese horario.` };
+  }
+  // Celular: el que dio, o el del chat si es WhatsApp
+  const cel = normalizarCelular(input.celular) || (!esMeta(clave) ? normalizarCelular(clave) : null);
+  if (input.celular && !normalizarCelular(input.celular)) return { error: "El celular no es válido: debe tener 10 dígitos y empezar por 3. Pídeselo de nuevo." };
   const fila = {
     fecha, hora,
     nombre: String(input.nombre || "").trim(),
@@ -215,18 +218,21 @@ export async function agendarVisitaLocal(clave, input) {
     canal: canalDe(clave),
     clave_chat: clave,
   };
-  const { data: ya } = await sb.from("visitas_local").select("id, fecha, hora").eq("clave_chat", clave).eq("estado", "PROGRAMADA").gte("fecha", hoyColombia()).maybeSingle();
+  const { data: ya } = await sb.from("visitas_local").select("id, fecha, hora").eq("clave_chat", clave).eq("estado", "PROGRAMADA").or("fecha.is.null,fecha.gte." + hoyColombia()).limit(1).maybeSingle();
   if (ya) {
-    await sb.from("visitas_local").update({ fecha, hora, modelo: fila.modelo, nombre: fila.nombre, celular: cel }).eq("id", ya.id);
+    await sb.from("visitas_local").update({ fecha, hora, modelo: fila.modelo, nombre: fila.nombre || undefined, celular: cel || undefined }).eq("id", ya.id);
   } else {
     const { error } = await sb.from("visitas_local").insert(fila);
     if (error) return { error: error.message };
   }
-  await guardarCelular(clave, { celular: cel, nombre: fila.nombre });
-  await sb.from("conversaciones").upsert({ telefono: clave, es_lead: true, lead_etapa: "Cita en local", lead_moto: fila.modelo, lead_resumen: `Cita en el local ${fecha} ${hora} · ${fila.modelo}`, lead_marcado_at: new Date().toISOString(), ...(fila.nombre ? { nombre: fila.nombre } : {}) });
+  if (cel && esMeta(clave)) await guardarCelular(clave, { celular: cel, nombre: fila.nombre });
+  const cuando = fecha ? `${fecha}${hora ? " " + hora : " (hora por confirmar)"}` : "fecha por confirmar";
+  await sb.from("conversaciones").upsert({ telefono: clave, es_lead: true, lead_etapa: "Cita en local", lead_moto: fila.modelo, lead_resumen: `Viene al local: ${cuando} · ${fila.modelo}`, lead_marcado_at: new Date().toISOString(), ...(fila.nombre ? { nombre: fila.nombre } : {}) });
   return {
     ok: true, fecha, hora, reprogramada: !!ya,
-    nota: "Cita agendada. Confírmale al cliente el día y la hora en palabras (ej. 'el martes 9 a las 10 de la mañana'), la dirección Cra. 50 #125 Sur-104 en Caldas, y dile que ese día le recordamos por WhatsApp. Si quiere traer la cédula para adelantar el estudio de crédito, mejor.",
+    nota: fecha && hora
+      ? "Cita agendada. Confírmale al cliente el día y la hora en palabras (ej. 'el martes 9 a las 10 de la mañana'), la dirección Cra. 50 #125 Sur-104 en Caldas, y dile que ese día le recordamos por WhatsApp. Si quiere traer la cédula para adelantar el estudio de crédito, mejor."
+      : "Visita registrada sin " + (fecha ? "hora" : "fecha") + " fija. Confírmale la dirección (Cra. 50 #125 Sur-104, Caldas) y el horario, y dile que cuando sepa el día te avise para apartarle un asesor. No insistas más de una vez.",
   };
 }
 
@@ -287,10 +293,10 @@ export function iniciarRecordatoriosVisitas(enviar) {
   async function correr() {
     try {
       if (horaCol() < 8) return;
-      const { data } = await sb.from("visitas_local").select("*").eq("estado", "PROGRAMADA").eq("fecha", hoyColombia()).eq("recordatorio_enviado", false).limit(50);
+      const { data } = await sb.from("visitas_local").select("*").eq("estado", "PROGRAMADA").eq("fecha", hoyColombia()).eq("recordatorio_enviado", false).not("celular", "is", null).limit(50);
       for (const v of data || []) {
         const nombre = String(v.nombre || "").split(/\s+/)[0] || "";
-        const texto = `Hola ${nombre} 👋 Te recordamos tu cita de hoy a las ${v.hora} en HondaSur (Cra. 50 #125 Sur-104, Caldas) para ver la ${v.modelo}. Te esperamos 🏍 Si necesitas cambiar la hora, respóndenos por aquí.`;
+        const texto = `Hola ${nombre} 👋 Te recordamos tu visita de hoy${v.hora ? " a las " + v.hora : ""} en HondaSur (Cra. 50 #125 Sur-104, Caldas) para ver la ${v.modelo}. Te esperamos 🏍 Si necesitas cambiar la hora, respóndenos por aquí.`;
         let ok = false;
         try { const r = await enviar(v.celular, texto); ok = r !== false && !(r && r.ok === false); } catch { ok = false; }
         if (!ok && v.celular) {
