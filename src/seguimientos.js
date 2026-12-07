@@ -81,7 +81,7 @@ export async function bajarCotizacionesChat() {
       const { data: conv } = await agente.from("conversaciones").select("telefono, es_lead, lead_etapa").eq("telefono", tel).maybeSingle();
       if (!conv || !conv.es_lead) {
         await agente.from("conversaciones").upsert({
-          telefono: tel, es_lead: true, lead_etapa: "Nuevo",
+          telefono: tel, es_lead: true, lead_etapa: "Cotizado",
           nombre: c.nombre || null,
           lead_moto: d.tipo === "MOTO" ? (d.nombreMoto || null) : null,
           lead_resumen: (c.nombre || "Cliente") + " · cotización hecha en Atención al cliente · " + (d.tipo === "MOTO" ? (d.nombreMoto || "moto") : "crédito en efectivo"),
@@ -181,7 +181,7 @@ export async function sincronizarCotizaciones() {
       const { data: conv } = await agente.from("conversaciones").select("telefono, es_lead, lead_etapa").eq("telefono", tel).maybeSingle();
       if (!conv || !conv.es_lead) {
         await agente.from("conversaciones").upsert({
-          telefono: tel, es_lead: true, lead_etapa: "Nuevo",
+          telefono: tel, es_lead: true, lead_etapa: "Cotizado",
           nombre: p.nombre || null,
           lead_moto: p.tipo_cotizacion === "MOTO" ? (p.nombre_moto || null) : null,
           lead_resumen: (p.nombre || "Cliente") + " · cotización de crédito hecha en el almacén (CarteraNet) · " + (p.tipo_cotizacion === "MOTO" ? (p.nombre_moto || "moto") : "crédito en efectivo"),
