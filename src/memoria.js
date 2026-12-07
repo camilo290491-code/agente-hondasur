@@ -267,8 +267,8 @@ export async function registrarCanal(clave, canal, obtenerNombre) {
       .from("conversaciones").select("canal, nombre, es_lead, lead_etapa").eq("telefono", clave).maybeSingle();
     const cambios = {};
     if (!data || data.canal !== canal) cambios.canal = canal;
-    // Todo el que escribe por Instagram/Facebook entra al embudo de ventas como "Nuevo"
-    // (casi todos llegan desde anuncios de motos). Las citas de taller se reclasifican luego.
+    // Quien escribe por Instagram/Facebook entra al embudo como "Nuevo" (casi todos vienen de anuncios de motos).
+    // Solo pasa a etapas siguientes con señales reales (cuotas, visita, estudio, lista de espera).
     if (!data?.es_lead) { cambios.es_lead = true; cambios.lead_etapa = data?.lead_etapa || "Nuevo"; cambios.lead_marcado_at = new Date().toISOString(); }
     if (!data?.nombre && typeof obtenerNombre === "function") {
       const n = await obtenerNombre();
@@ -303,6 +303,8 @@ export async function contextoConversacion(telefono) {
 // ── Gestión del lead (embudo): registra lo que hizo el agente y avanza la etapa ──
 // accion: "cotizo" | "cuotas" | "cita" | "lista_espera" | "celular" | "seguimiento" | "lead"
 const ETAPA_POR_ACCION = { cotizo: "Cotizado", cuotas: "Cotizado", seguimiento: "En seguimiento", visita: "Cita en local", estudio: "En estudio de crédito" };
+// Señales de interés REAL: estas acciones convierten al cliente en potencial aunque el agente no lo haya marcado
+const ACCIONES_FUERTES = new Set(["cuotas", "visita", "estudio", "lista_espera"]);
 const ORDEN_ETAPA = { "Nuevo": 0, "Cotizado": 1, "En seguimiento": 2, "Cita en local": 3, "En estudio de crédito": 4, "Vendido": 5, "Perdido": 6 };
 export async function registrarAccionLead(clave, accion, detalle) {
   if (!USAR_SUPABASE || !clave) return;
@@ -313,7 +315,9 @@ export async function registrarAccionLead(clave, accion, detalle) {
     const cambios = { telefono: clave, lead_acciones: lista.slice(-40) };
     const nueva = ETAPA_POR_ACCION[accion];
     const actual = data?.lead_etapa || "Nuevo";
-    if (data?.es_lead && nueva && (ORDEN_ETAPA[actual] ?? 0) < ORDEN_ETAPA[nueva]) cambios.lead_etapa = nueva;
+    let esLead = !!data?.es_lead;
+    if (!esLead && ACCIONES_FUERTES.has(accion)) { esLead = true; cambios.es_lead = true; cambios.lead_marcado_at = new Date().toISOString(); }
+    if (esLead && nueva && (ORDEN_ETAPA[actual] ?? 0) < ORDEN_ETAPA[nueva]) cambios.lead_etapa = nueva;
     await supabase.from("conversaciones").upsert(cambios);
   } catch (e) { console.warn("[lead] no se pudo registrar acción:", e.message); }
 }
