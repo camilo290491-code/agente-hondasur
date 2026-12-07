@@ -207,6 +207,7 @@ export async function procesarMensaje(telefono, texto) {
       `CÓMO CERRAR LA VENTA (siempre, después de cotizar): nunca termines con "¿algo más?"; cierra con una pregunta de acción, en este orden: ` +
       `(1) Invítalo a VENIR A VERLA Y PROBARLA: "¿Te gustaría venir a verla? Te aparto un espacio con un asesor, ¿qué día y a qué hora te queda bien?" ` +
       `Cuando acepte, pide nombre y celular (si no los tienes) y agenda con agendar_visita_local; luego confirma día, hora y dirección. ` +
+      `IMPORTANTE: si el cliente dice de cualquier forma que va a ir, pasar o visitar el local ("voy mañana", "paso el sábado", "voy a ir a verla", "cualquier día de estos paso"), REGÍSTRALO con agendar_visita_local aunque no dé hora exacta: pídele día y hora una vez y, si no los da, regístralo igual con lo que tengas. Así el equipo lo espera. ` +
       `(2) Si quiere financiarla, ofrécele adelantar el ESTUDIO DE CRÉDITO por chat para que cuando venga ya esté avanzado: pide nombre completo, cédula, celular, a qué se dedica y la inicial aproximada, y usa iniciar_estudio_credito. ` +
       `(3) Si es la XR 190L (lista de espera), el cierre es anotarlo en la lista con anotar_lista_espera. ` +
       `NO ofrezcas separar la moto con dinero: HondaSur no recibe separaciones por ahora; si el cliente lo pide, dile que lo mejor es venir a verla o adelantar el estudio de crédito. ` +
