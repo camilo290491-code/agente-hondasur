@@ -264,9 +264,12 @@ export async function registrarCanal(clave, canal, obtenerNombre) {
   if (!USAR_SUPABASE) return;
   try {
     const { data } = await supabase
-      .from("conversaciones").select("canal, nombre").eq("telefono", clave).maybeSingle();
+      .from("conversaciones").select("canal, nombre, es_lead, lead_etapa").eq("telefono", clave).maybeSingle();
     const cambios = {};
     if (!data || data.canal !== canal) cambios.canal = canal;
+    // Todo el que escribe por Instagram/Facebook entra al embudo de ventas como "Nuevo"
+    // (casi todos llegan desde anuncios de motos). Las citas de taller se reclasifican luego.
+    if (!data?.es_lead) { cambios.es_lead = true; cambios.lead_etapa = data?.lead_etapa || "Nuevo"; cambios.lead_marcado_at = new Date().toISOString(); }
     if (!data?.nombre && typeof obtenerNombre === "function") {
       const n = await obtenerNombre();
       if (n) cambios.nombre = n;
