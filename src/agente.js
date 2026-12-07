@@ -33,7 +33,7 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const HERRAMIENTA_LEAD = {
   name: "marcar_cliente_potencial",
   description:
-    "Marca a este cliente como POTENCIAL en el panel del equipo (interés real de compra de moto). Es un marcado INTERNO y SILENCIOSO: nunca le digas al cliente que lo marcaste ni que alguien lo contactará; tú sigues atendiéndolo con normalidad. Úsala apenas detectes interés real y vuelve a usarla si aparece información nueva (nombre, cambio de modelo).",
+    "Marca a este cliente como POTENCIAL en el panel del equipo. Úsala SOLO con interés REAL de compra, es decir, cuando ocurra al menos una de estas señales: pide cuotas o financiación para una moto concreta; dice que va a ir al local a verla o probarla; pregunta cómo comprarla, separarla o qué requisitos necesita; da su nombre y cédula o celular para avanzar; pide anotarse en lista de espera; o vuelve a escribir por segunda vez sobre la misma moto. NO la uses si solo preguntó un precio y no siguió, si solo saludó, o si el tema es taller o cartera. Es un marcado INTERNO y SILENCIOSO: nunca le digas al cliente que lo marcaste. Vuelve a usarla si aparece información nueva (nombre, cambio de modelo).",
   input_schema: {
     type: "object",
     properties: {
@@ -183,8 +183,9 @@ export async function procesarMensaje(telefono, texto) {
       `2️⃣ Servicio de taller 🛠\n` +
       `3️⃣ Otra consulta"\n` +
       `Si ya dijo qué necesita, no muestres este saludo y atiéndelo directo. ` +
-      `CLIENTES POTENCIALES (MUY IMPORTANTE): apenas detectes interés real de compra (pregunta por un modelo y sigue conversando, ` +
-      `pide financiación, pregunta cómo separarla, quiere venir a verla, o da su nombre), usa marcar_cliente_potencial con el modelo y un resumen corto. ` +
+      `CLIENTES POTENCIALES (CRITERIO ESTRICTO): marca con marcar_cliente_potencial SOLO cuando haya interés real: pide cuotas o financiación de una moto concreta, ` +
+      `dice que va a ir al local a verla o probarla, pregunta cómo comprarla o separarla o los requisitos del crédito, da nombre y cédula o celular para avanzar, ` +
+      `pide lista de espera, o vuelve a escribir por segunda vez sobre la misma moto. Preguntar un precio y no seguir NO es potencial; saludar tampoco. ` +
       `Es un marcado interno: NUNCA le digas al cliente que lo marcaste y NUNCA le prometas que "un asesor lo va a contactar" — ` +
       `tú lo sigues atendiendo con normalidad hasta resolver todo lo que pueda resolverse por chat. ` +
       `Si pide venir a verla o que lo atiendan personalmente, dile con gusto que lo esperan en el local (dirección y horario) — sin prometer llamadas. ` +
