@@ -25,7 +25,7 @@ import { HERRAMIENTA_NO_PROMOS, marcarNoPromociones, campanaVigente } from "./ca
 // NUEVO — canal del cliente (WhatsApp / Instagram / Facebook)
 import { esMeta, canalDe } from "./meta.js";
 // NUEVO — herramientas de venta: simulación de crédito, lista de espera, celular del cliente
-import { HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, simularCredito, anotarListaEspera, guardarCelular } from "./ventas.js";
+import { HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, HERRAMIENTA_VISITA, HERRAMIENTA_ESTUDIO, simularCredito, anotarListaEspera, guardarCelular, agendarVisitaLocal, iniciarEstudioCredito } from "./ventas.js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -204,6 +204,13 @@ export async function procesarMensaje(telefono, texto) {
       `Véndesela con argumentos: destaca 2 o 3 fortalezas reales de ese modelo (usa las caracteristicas del catálogo: motor, frenos, consumo, comodidad, respaldo Honda, garantía, taller propio), ` +
       `da el precio completo, la promoción si existe, y cierra con un siguiente paso concreto (simulación de cuotas, separarla, venir a verla). ` +
       `Solo si el cliente PIDE comparar o pregunta "cuál me recomiendas", ahí sí ofreces una alternativa, y máximo una. ` +
+      `CÓMO CERRAR LA VENTA (siempre, después de cotizar): nunca termines con "¿algo más?"; cierra con una pregunta de acción, en este orden: ` +
+      `(1) Invítalo a VENIR A VERLA Y PROBARLA: "¿Te gustaría venir a verla? Te aparto un espacio con un asesor, ¿qué día y a qué hora te queda bien?" ` +
+      `Cuando acepte, pide nombre y celular (si no los tienes) y agenda con agendar_visita_local; luego confirma día, hora y dirección. ` +
+      `(2) Si quiere financiarla, ofrécele adelantar el ESTUDIO DE CRÉDITO por chat para que cuando venga ya esté avanzado: pide nombre completo, cédula, celular, a qué se dedica y la inicial aproximada, y usa iniciar_estudio_credito. ` +
+      `(3) Si es la XR 190L (lista de espera), el cierre es anotarlo en la lista con anotar_lista_espera. ` +
+      `NO ofrezcas separar la moto con dinero: HondaSur no recibe separaciones por ahora; si el cliente lo pide, dile que lo mejor es venir a verla o adelantar el estudio de crédito. ` +
+      `Si dice "lo voy a pensar", respóndele con una cuota estimada o con la invitación a probarla, y déjalo tranquilo: el equipo le hará seguimiento. ` +
       `FINANCIACIÓN (cómo venderla): HondaSur tiene financiación PROPIA y también con BANCOS aliados; la aprobación y las condiciones dependen del perfil de riesgo de cada cliente. ` +
       `Cuando el cliente pregunte por cuotas, crédito o "cómo quedaría", usa simular_credito con el total listo para rodar y la inicial que diga (si no dice, 20% como ejemplo) y preséntale las cuotas a 12, 24, 36 y 48 meses como ESTIMADAS. ` +
       `PROHIBIDO decir la tasa de interés, porcentajes de interés o el costo total del crédito, aunque lo pida: eso se explica en el estudio de crédito en el almacén. ` +
@@ -265,7 +272,7 @@ export async function procesarMensaje(telefono, texto) {
           `TODO LO DEMÁS atiéndelo con normalidad: citas y servicios del taller, precios de mantenimiento, y preguntas generales. ` +
           `NO uses [HANDOFF] de nuevo.`
         : ""),
-    tools: [...HERRAMIENTAS_TALLER, HERRAMIENTA_LEAD, HERRAMIENTA_GARANTIA, HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, ...(porMeta ? [] : [HERRAMIENTA_CARTERA]), HERRAMIENTA_NO_INTERESADO, HERRAMIENTA_NO_PROMOS], // taller + leads + garantías + crédito + seguimientos + promociones
+    tools: [...HERRAMIENTAS_TALLER, HERRAMIENTA_LEAD, HERRAMIENTA_GARANTIA, HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, HERRAMIENTA_VISITA, HERRAMIENTA_ESTUDIO, ...(porMeta ? [] : [HERRAMIENTA_CARTERA]), HERRAMIENTA_NO_INTERESADO, HERRAMIENTA_NO_PROMOS], // taller + leads + garantías + crédito + seguimientos + promociones
   };
 
   let msg = await anthropic.messages.create({
@@ -299,6 +306,10 @@ export async function procesarMensaje(telefono, texto) {
         ? await anotarListaEspera(telefono, uso.input)
         : uso.name === "guardar_celular_cliente"
         ? await guardarCelular(telefono, uso.input)
+        : uso.name === "agendar_visita_local"
+        ? await agendarVisitaLocal(telefono, uso.input)
+        : uso.name === "iniciar_estudio_credito"
+        ? await iniciarEstudioCredito(telefono, uso.input)
         : uso.name === "pasar_garantia_a_asesora"
         ? await (async () => { const r = await marcarGarantia(telefono, uso.input); if (r.ok) notificarGarantia(telefono, uso.input).catch(() => {}); return r; })()
         : await ejecutarHerramientaTaller(uso.name, uso.input, telefono);
@@ -311,7 +322,9 @@ export async function procesarMensaje(telefono, texto) {
         else if (uso.name === "agendar_cita_taller" && okSalida) registrarAccionLead(telefono, "cita", uso.input?.fecha);
         else if (uso.name === "anotar_lista_espera" && okSalida) registrarAccionLead(telefono, "lista_espera", uso.input?.modelo);
         else if (uso.name === "guardar_celular_cliente" && okSalida) registrarAccionLead(telefono, "celular", uso.input?.celular);
-        else if (uso.name === "marcar_cliente_potencial") registrarAccionLead(telefono, "lead", uso.input?.moto);
+        else if (uso.name === "agendar_visita_local" && okSalida) registrarAccionLead(telefono, "visita", uso.input?.fecha + " " + (salida.hora || ""));
+        else if (uso.name === "iniciar_estudio_credito" && okSalida) registrarAccionLead(telefono, "estudio", uso.input?.modelo);
+        else if (uso.name === "marcar_cliente_potencial") registrarAccionLead(telefono, "lead", uso.input?.moto_interes);
       } catch {}
       resultados.push({
         type: "tool_result",
