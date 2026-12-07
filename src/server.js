@@ -27,6 +27,7 @@ import { iniciarClasificacion } from "./clasificar.js";
 import { iniciarSeguimientosCotizacion } from "./seguimientos.js";
 import { manejarCampanas, iniciarCampanas } from "./campanas.js"; // 📣 campañas promocionales a clientes de CarteraNet
 import { iniciarEnvioCotizaciones } from "./cotizaciones.js"; // 💲 cotizaciones enviadas al celular desde la app
+import { iniciarRecordatoriosVisitas } from "./ventas.js"; // 📅 recordatorio de citas en el local (ventas)
 // TEMPORAL — migración TallerNet → Supabase del agente (borrar al terminar)
 import { migrarTablasTaller, migrarFotosTaller, generarEsquemaTaller } from "./migrar.js";
 
@@ -234,4 +235,5 @@ app.listen(PORT, () => {
   iniciarSeguimientosCotizacion();    // NUEVO — retoma cotizaciones de CarteraNet hasta que respondan
   iniciarCampanas();                  // NUEVO — envía las campañas promocionales encoladas desde la app
   iniciarEnvioCotizaciones();         // NUEVO — envía cotizaciones (contado / crédito) al celular del cliente
+  iniciarRecordatoriosVisitas(enviar); // NUEVO — recordatorio el día de la cita en el local
 });
