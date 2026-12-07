@@ -47,6 +47,14 @@ function telWA(t) {
   if (d.length === 10 && d.startsWith("3")) return "57" + d;
   return null;
 }
+// ¿Ya se le envió un recordatorio de cotización HOY (hora Colombia)? Máximo uno por día.
+async function yaRecordadoHoy(tel) {
+  if (!agente) return false;
+  const inicio = new Date(fechaColombia() + "T00:00:00-05:00").toISOString();
+  const { data } = await agente.from("mensajes").select("id").eq("telefono", tel).eq("rol", "assistant")
+    .gte("created_at", inicio).ilike("contenido", "%te cotizamos%").limit(1);
+  return !!(data && data.length);
+}
 function primerNombre(n) {
   return String(n || "").trim().split(/\s+/)[0] || "cliente";
 }
@@ -109,6 +117,11 @@ export async function despacharManuales() {
     for (const m of pend || []) {
       const tel = telWA(m.telefono);
       if (!tel) { await agente.from("seguimientos_manuales").update({ estado: "ERROR", error: "celular inválido" }).eq("id", m.id); continue; }
+      if (await yaRecordadoHoy(tel)) {
+        await agente.from("seguimientos_manuales").update({ estado: "OMITIDO", error: "ya se envió un recordatorio hoy" }).eq("id", m.id);
+        console.log("[manual] omitido (ya tenía recordatorio hoy):", tel);
+        continue;
+      }
       const nombre = primerNombre(m.nombre);
       const moto = m.moto || "el crédito que cotizaste";
       const idioma = process.env.TEMPLATE_IDIOMA || "es_CO";
@@ -255,6 +268,11 @@ export async function enviarSeguimientos() {
       continue;
     }
 
+    if (await yaRecordadoHoy(s.telefono)) {
+      // Ya recibió uno hoy (manual o de otra cotización): aplazar sin gastar intento
+      await agente.from("seguimientos_cotizacion").update({ proximo: fechaColombia(DIAS_ENTRE_TOQUES) }).eq("id", s.id);
+      continue;
+    }
     const nombre = primerNombre(s.nombre);
     const idioma = process.env.TEMPLATE_IDIOMA || "es_CO";
     let e = await enviarWhatsAppPlantilla(s.telefono, "seguimiento_cotizacion", idioma, [nombre, s.moto], []);
