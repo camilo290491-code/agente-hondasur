@@ -299,8 +299,8 @@ export async function contextoConversacion(telefono) {
 
 // ── Gestión del lead (embudo): registra lo que hizo el agente y avanza la etapa ──
 // accion: "cotizo" | "cuotas" | "cita" | "lista_espera" | "celular" | "seguimiento" | "lead"
-const ETAPA_POR_ACCION = { cotizo: "Cotizado", cuotas: "Cotizado" };
-const ORDEN_ETAPA = { "Nuevo": 0, "En gestión": 1, "Cotizado": 2, "Visita": 3, "Vendido": 4, "Perdido": 5 };
+const ETAPA_POR_ACCION = { cotizo: "Cotizado", cuotas: "Cotizado", seguimiento: "En seguimiento", visita: "Cita en local", estudio: "En estudio de crédito" };
+const ORDEN_ETAPA = { "Nuevo": 0, "Cotizado": 1, "En seguimiento": 2, "Cita en local": 3, "En estudio de crédito": 4, "Vendido": 5, "Perdido": 6 };
 export async function registrarAccionLead(clave, accion, detalle) {
   if (!USAR_SUPABASE || !clave) return;
   try {
