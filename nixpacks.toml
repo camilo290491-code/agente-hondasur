@@ -1,0 +1,4 @@
+# Railway construye con Nixpacks. Estas fuentes son necesarias para que sharp
+# pueda dibujar el texto de la imagen del bono digital (SVG → PNG).
+[phases.setup]
+aptPkgs = ["fontconfig", "fonts-dejavu-core", "fonts-liberation"]
