@@ -208,20 +208,28 @@ export async function marcarClientePotencial(telefono, info = {}) {
     return { ok: true, nota: "marcado (simulación)" };
   }
   const { data: prev } = await supabase
-    .from("conversaciones").select("lead_etapa").eq("telefono", telefono).maybeSingle();
+    .from("conversaciones").select("lead_etapa, lead_acciones, es_lead, celular_vinculado").eq("telefono", telefono).maybeSingle();
+  // Criterio estricto: la marca del agente cuenta como UNA señal; se vuelve ⭐ potencial solo si ya hay otra
+  // (pidió cuotas, dio celular, visita, estudio, lista de espera o bono) o si el resumen trae un dato duro del cliente.
+  const acc = new Set((Array.isArray(prev?.lead_acciones) ? prev.lead_acciones : []).map((x) => x.a));
+  const otraSenal = ["cuotas", "celular", "visita", "estudio", "lista_espera", "bono"].some((a) => acc.has(a)) || !!prev?.celular_vinculado ||
+    /c[eé]dula|celular|\b3\d{9}\b|va a ir|viene|visita|separar|comprar|financ|cr[eé]dito|requisitos/i.test(String(resumen || ""));
+  const esLead = !!prev?.es_lead || otraSenal;
   const { error } = await supabase.from("conversaciones").upsert({
     telefono,
-    es_lead: true,
+    es_lead: esLead,
     lead_etapa: (prev && prev.lead_etapa) || "Nuevo",
     ...(moto ? { lead_moto: String(moto).slice(0, 80) } : {}),
     ...(resumen ? { lead_resumen: String(resumen).slice(0, 300) } : {}),
     lead_marcado_at: new Date().toISOString(),
   });
   if (error) return { error: error.message };
-  console.log("[crm] cliente potencial marcado:", telefono, moto || "");
+  console.log("[crm] interés registrado:", telefono, moto || "", esLead ? "(⭐ potencial)" : "(aún sin otra señal)");
   return {
     ok: true,
-    nota: "Cliente marcado como potencial; el equipo lo verá en el panel. NO le menciones al cliente que fue marcado: sigue atendiéndolo con normalidad.",
+    nota: esLead
+      ? "Cliente marcado como potencial; el equipo lo verá en el panel. NO le menciones al cliente que fue marcado: sigue atendiéndolo con normalidad."
+      : "Interés anotado, pero aún no cuenta como potencial: falta una señal concreta (cuotas, celular, visita, estudio de crédito, lista de espera o bono). Sigue vendiendo con normalidad.",
   };
 }
 
@@ -267,9 +275,9 @@ export async function registrarCanal(clave, canal, obtenerNombre) {
       .from("conversaciones").select("canal, nombre, es_lead, lead_etapa").eq("telefono", clave).maybeSingle();
     const cambios = {};
     if (!data || data.canal !== canal) cambios.canal = canal;
-    // Quien escribe por Instagram/Facebook entra al embudo como "Nuevo" (casi todos vienen de anuncios de motos).
-    // Solo pasa a etapas siguientes con señales reales (cuotas, visita, estudio, lista de espera).
-    if (!data?.es_lead) { cambios.es_lead = true; cambios.lead_etapa = data?.lead_etapa || "Nuevo"; cambios.lead_marcado_at = new Date().toISOString(); }
+    // Quien escribe por Instagram/Facebook aparece en el embudo como "Nuevo", pero NO es potencial (⭐)
+    // hasta que dé señales reales: cuotas + datos, visita, estudio de crédito, lista de espera o bono.
+    if (!data?.lead_etapa) cambios.lead_etapa = "Nuevo";
     if (!data?.nombre && typeof obtenerNombre === "function") {
       const n = await obtenerNombre();
       if (n) cambios.nombre = n;
@@ -304,7 +312,11 @@ export async function contextoConversacion(telefono) {
 // accion: "cotizo" | "cuotas" | "cita" | "lista_espera" | "celular" | "seguimiento" | "lead"
 const ETAPA_POR_ACCION = { cotizo: "Cotizado", cuotas: "Cotizado", bono: "Cotizado", seguimiento: "En seguimiento", visita: "Cita en local", estudio: "En estudio de crédito" };
 // Señales de interés REAL: estas acciones convierten al cliente en potencial aunque el agente no lo haya marcado
-const ACCIONES_FUERTES = new Set(["cuotas", "visita", "estudio", "lista_espera", "bono"]);
+// Señales FUERTES (una sola basta): agendó visita, pidió estudio de crédito, lista de espera o recibió bono (todas implican datos).
+const ACCIONES_FUERTES = new Set(["visita", "estudio", "lista_espera", "bono"]);
+// Señales MEDIAS: solo convierten en potencial cuando se combinan dos distintas (ej. pidió cuotas Y dio su celular/nombre,
+// o pidió cuotas Y el agente lo marcó por interés explícito).
+const ACCIONES_MEDIAS = new Set(["cuotas", "celular", "lead"]);
 const ORDEN_ETAPA = { "Nuevo": 0, "Cotizado": 1, "En seguimiento": 2, "Cita en local": 3, "En estudio de crédito": 4, "Vendido": 5, "Perdido": 6 };
 export async function registrarAccionLead(clave, accion, detalle) {
   if (!USAR_SUPABASE || !clave) return;
@@ -316,7 +328,8 @@ export async function registrarAccionLead(clave, accion, detalle) {
     const nueva = ETAPA_POR_ACCION[accion];
     const actual = data?.lead_etapa || "Nuevo";
     let esLead = !!data?.es_lead;
-    if (!esLead && ACCIONES_FUERTES.has(accion)) { esLead = true; cambios.es_lead = true; cambios.lead_marcado_at = new Date().toISOString(); }
+    const medias = new Set(lista.filter((x) => ACCIONES_MEDIAS.has(x.a)).map((x) => x.a));
+    if (!esLead && (ACCIONES_FUERTES.has(accion) || medias.size >= 2)) { esLead = true; cambios.es_lead = true; cambios.lead_marcado_at = new Date().toISOString(); }
     if (esLead && nueva && (ORDEN_ETAPA[actual] ?? 0) < ORDEN_ETAPA[nueva]) cambios.lead_etapa = nueva;
     await supabase.from("conversaciones").upsert(cambios);
   } catch (e) { console.warn("[lead] no se pudo registrar acción:", e.message); }
