@@ -359,14 +359,27 @@ export async function procesarMensaje(telefono, texto) {
     vueltas++;
   }
 
-  let respuesta = msg.content
-    .filter((b) => b.type === "text")
-    .map((b) => b.text)
-    .join("\n")
-    .trim()
+  const textoDe = (m) => m.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
+
+  // Si después de usar herramientas el modelo no escribió nada (pasa a veces tras
+  // un marcado "silencioso" como marcar_cliente_potencial), se le pide la respuesta
+  // de texto una vez más. El cliente nunca debe quedarse sin contestación.
+  if (!textoDe(msg)) {
+    console.warn("[agente] respuesta vacía tras herramientas; pidiendo texto de nuevo:", telefono);
+    mensajesParaAPI.push({ role: "assistant", content: msg.content.length ? msg.content : [{ type: "text", text: "(sin texto)" }] });
+    mensajesParaAPI.push({ role: "user", content: "(Sistema: el cliente sigue esperando tu respuesta. Escríbele ahora el mensaje, sin usar herramientas, continuando la conversación con naturalidad.)" });
+    msg = await anthropic.messages.create({ ...parametrosBase, messages: mensajesParaAPI, tool_choice: { type: "none" } });
+  }
+
+  let respuesta = textoDe(msg)
     // Limpieza: quitar negritas Markdown/WhatsApp que el modelo escriba por costumbre
     .replace(/\*{1,2}([^*\n]+)\*{1,2}/g, "$1")
     .replace(/^#+\s*/gm, "");
+
+  if (!respuesta) {
+    console.warn("[agente] sigue vacía: usando respuesta de respaldo:", telefono);
+    respuesta = "¡Listo! 👍 ¿En qué más te ayudo con la moto?";
+  }
 
   const handoff = respuesta.includes("[HANDOFF]") && !enModoAsesor;
   respuesta = respuesta.replace(/\[HANDOFF\]/g, "").trim();
