@@ -164,24 +164,24 @@ export function svgBono(b) {
   </defs>
   <rect width="1080" height="1080" fill="url(#g)"/>
   <rect x="0" y="0" width="1080" height="14" fill="url(#r)"/>
-  <text x="70" y="120" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="58" fill="#FFFFFF" letter-spacing="2">HONDA<tspan fill="#E8102E">SUR</tspan></text>
-  <text x="70" y="162" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#9AA0A8" letter-spacing="4">DISTRIBUIDOR HONDA AUTORIZADO · CALDAS</text>
+  <text x="70" y="120" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-weight="900" font-size="58" fill="#FFFFFF" letter-spacing="2">HONDA<tspan fill="#E8102E">SUR</tspan></text>
+  <text x="70" y="162" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-size="22" fill="#9AA0A8" letter-spacing="4">DISTRIBUIDOR HONDA AUTORIZADO · CALDAS</text>
   <rect x="70" y="220" width="940" height="560" rx="28" fill="#FFFFFF"/>
   <rect x="70" y="220" width="940" height="92" rx="28" fill="url(#r)"/>
   <rect x="70" y="284" width="940" height="28" fill="url(#r)"/>
-  <text x="540" y="280" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="40" fill="#FFFFFF" letter-spacing="3">BONO DIGITAL EN ACCESORIOS</text>
-  <text x="540" y="430" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="112" fill="#1B1D22">${escXml(cop(b.valor))}</text>
-  <text x="540" y="486" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#5B6470">para tu <tspan font-weight="bold" fill="#CC0000">${escXml(b.modelo)}</tspan></text>
+  <text x="540" y="280" text-anchor="middle" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-weight="900" font-size="40" fill="#FFFFFF" letter-spacing="3">BONO DIGITAL EN ACCESORIOS</text>
+  <text x="540" y="430" text-anchor="middle" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-weight="900" font-size="112" fill="#1B1D22">${escXml(cop(b.valor))}</text>
+  <text x="540" y="486" text-anchor="middle" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-size="30" fill="#5B6470">para tu <tspan font-weight="bold" fill="#CC0000">${escXml(b.modelo)}</tspan></text>
   <line x1="130" y1="528" x2="950" y2="528" stroke="#E1E3E7" stroke-width="2"/>
-  <text x="130" y="590" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#8B929C">A NOMBRE DE</text>
-  <text x="130" y="636" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="38" fill="#1B1D22">${escXml(b.nombre)}</text>
-  <text x="130" y="680" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#5B6470">cel. ••• ${escXml(cel4)}${ced ? "   ·   " + escXml(ced) : ""}</text>
+  <text x="130" y="590" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-size="26" fill="#8B929C">A NOMBRE DE</text>
+  <text x="130" y="636" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-weight="bold" font-size="38" fill="#1B1D22">${escXml(b.nombre)}</text>
+  <text x="130" y="680" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-size="26" fill="#5B6470">cel. ••• ${escXml(cel4)}${ced ? "   ·   " + escXml(ced) : ""}</text>
   <rect x="660" y="560" width="290" height="150" rx="18" fill="#F1F2F4"/>
-  <text x="805" y="606" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#8B929C" letter-spacing="3">CÓDIGO</text>
-  <text x="805" y="668" text-anchor="middle" font-family="Courier New, monospace" font-weight="bold" font-size="54" fill="#CC0000">${escXml(b.codigo)}</text>
-  <text x="130" y="750" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#1B1D22">Válido hasta el <tspan font-weight="bold">${escXml(fechaBonita(b.vence))}</tspan></text>
-  ${lineas.map((l, i) => `<text x="70" y="${840 + i * 36}" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#C9CDD3">${escXml(l)}</text>`).join("\n  ")}
-  <text x="70" y="1000" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#9AA0A8">Cra. 50 #125 Sur-104, Caldas · WhatsApp 312 721 7622 · @honda_sur_motos</text>
+  <text x="805" y="606" text-anchor="middle" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-size="22" fill="#8B929C" letter-spacing="3">CÓDIGO</text>
+  <text x="805" y="668" text-anchor="middle" font-family="Liberation Mono, DejaVu Sans Mono, Courier New, monospace" font-weight="bold" font-size="54" fill="#CC0000">${escXml(b.codigo)}</text>
+  <text x="130" y="750" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-size="26" fill="#1B1D22">Válido hasta el <tspan font-weight="bold">${escXml(fechaBonita(b.vence))}</tspan></text>
+  ${lineas.map((l, i) => `<text x="70" y="${840 + i * 36}" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-size="24" fill="#C9CDD3">${escXml(l)}</text>`).join("\n  ")}
+  <text x="70" y="1000" font-family="Liberation Sans, DejaVu Sans, Arial, Helvetica, sans-serif" font-size="24" fill="#9AA0A8">Cra. 50 #125 Sur-104, Caldas · WhatsApp 312 721 7622 · @honda_sur_motos</text>
 </svg>`;
 }
 
@@ -204,11 +204,9 @@ async function imagenBono(b) {
 
 // ── Envío por WhatsApp (plantilla bono_digital con imagen) ──────────────────
 export async function enviarBono(bono) {
-  let url = bono.imagen_url;
-  if (!url) {
-    url = await imagenBono(bono);
-    await agente.from("bonos").update({ imagen_url: url }).eq("id", bono.id);
-  }
+  // La imagen se vuelve a generar en cada envío (así un reenvío corrige una imagen mal dibujada)
+  const url = await imagenBono(bono);
+  await agente.from("bonos").update({ imagen_url: url }).eq("id", bono.id);
   const idioma = process.env.TEMPLATE_IDIOMA || "es_CO";
   const plantilla = process.env.TEMPLATE_BONO || "bono_digital";
   const params = [bono.nombre.split(" ")[0], cop(bono.valor), bono.modelo, bono.codigo, fechaBonita(bono.vence)];
