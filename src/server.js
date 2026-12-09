@@ -30,6 +30,7 @@ import { iniciarSeguimientosCotizacion } from "./seguimientos.js";
 import { manejarCampanas, iniciarCampanas } from "./campanas.js"; // 📣 campañas promocionales a clientes de CarteraNet
 import { iniciarEnvioCotizaciones } from "./cotizaciones.js"; // 💲 cotizaciones enviadas al celular desde la app
 import { iniciarRecordatoriosVisitas } from "./ventas.js"; // 📅 recordatorio de citas en el local (ventas)
+import { manejarBonoPublico, iniciarBonos } from "./bonos.js"; // 🎁 bono digital (formulario público + envíos)
 // TEMPORAL — migración TallerNet → Supabase del agente (borrar al terminar)
 import { migrarTablasTaller, migrarFotosTaller, generarEsquemaTaller } from "./migrar.js";
 
@@ -242,6 +243,7 @@ app.post("/usuarios", async (req, res) => {
 
 // 📣 Campañas promocionales (solo admin; la validación del token vive en campanas.js)
 app.post("/campanas", manejarCampanas);
+app.all("/bono", manejarBonoPublico); // formulario público del bono digital (bono.html)
 
 // TEMPORAL — migración del taller (borrar estas dos rutas al terminar)
 const CLAVE_MIGRA = "hs-migra-7319";
@@ -274,4 +276,5 @@ app.listen(PORT, () => {
   iniciarCampanas();                  // NUEVO — envía las campañas promocionales encoladas desde la app
   iniciarEnvioCotizaciones();         // NUEVO — envía cotizaciones (contado / crédito) al celular del cliente
   iniciarRecordatoriosVisitas(enviar); // NUEVO — recordatorio el día de la cita en el local
+  iniciarBonos();                     // 🎁 bono digital: reintentos de envío y vencimientos
 });
