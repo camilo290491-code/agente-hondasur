@@ -213,7 +213,7 @@ export async function sincronizarCotizaciones() {
 // y opcionalmente actualiza el estado del prospecto (CONTACTADO/DESEMBOLSADO/PERDIDO...).
 async function anotarCRM(prospectoId, nota, nuevoEstado) {
   if (!cartera || !prospectoId) return;
-  if (String(prospectoId).startsWith("CHAT-")) return; // cotización del chat: no está en el CRM de CarteraNet
+  if (/^(CHAT|PANEL|IG)-/.test(String(prospectoId))) return; // no viene de CarteraNet: nada que anotar allá
   try {
     await cartera.from("seguimientos_crm").insert({
       id: "SEG-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
