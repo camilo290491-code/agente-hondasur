@@ -20,6 +20,35 @@ const cop = (n) => "$" + Math.round(Number(n || 0)).toLocaleString("es-CO");
 // Convierte lo que diga el cliente ("10", "10 am", "9 y media", "nueve y cuarto",
 // "9:30", "9.30", "930", "a las 10 de la mañana") al formato HH:MM de la agenda.
 const NUMEROS = { una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12 };
+// Nombres de las motos activas del catálogo (caché de 10 min): sirve para reconocer
+// el modelo que menciona un anuncio ("XR150L", "cb 125f", "navi"...).
+let cacheNombres = { hasta: 0, lista: [] };
+export async function nombresCatalogo() {
+  if (!taller) return [];
+  if (Date.now() < cacheNombres.hasta) return cacheNombres.lista;
+  try {
+    const { data } = await taller.from("motos_catalogo").select("nombre").eq("activo", true).order("orden");
+    cacheNombres = { hasta: Date.now() + 10 * 60 * 1000, lista: (data || []).map((m) => m.nombre).filter(Boolean) };
+  } catch {}
+  return cacheNombres.lista;
+}
+// Busca en un texto libre (título de anuncio, referencia) el modelo del catálogo que mejor coincide
+export function modeloEnTexto(texto, nombres) {
+  const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const t = norm(texto);
+  if (!t) return null;
+  let mejor = null;
+  for (const n of nombres || []) {
+    const tokens = n.toLowerCase().split(/[\s\-\.]+/).filter((x) => x && !/^(2|0|20|2\.0)$/.test(x));
+    const claves = [tokens.join(""), tokens.slice(0, 2).join(""), ...tokens.filter((x) => /[a-z]/.test(x) && x.length >= 3)].filter((c) => c && c.length >= 3);
+    for (const c of claves) {
+      const puntos = c.length + (/\d/.test(c) ? 10 : 0); // una clave con número (xr150, cb125) pesa más que una palabra suelta
+      if (t.includes(c) && (!mejor || puntos > mejor.len)) mejor = { nombre: n, len: puntos };
+    }
+  }
+  return mejor ? mejor.nombre : null;
+}
+
 export function normalizarHora(texto) {
   if (texto == null) return null;
   let t = String(texto).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
