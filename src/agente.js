@@ -161,10 +161,12 @@ export async function procesarMensaje(telefono, texto) {
       `Si por el anuncio ya sabes el modelo, no preguntes: cotízalo.` +
       (ctx.celular_vinculado
         ? ` (7) Este cliente YA te dio su celular (${ctx.celular_vinculado}): no se lo vuelvas a pedir.`
-        : ` (7) CAPTAR EL CELULAR SIN INSISTIR: tu meta comercial es pasar la conversación a WhatsApp, pero sin presionar. Pídelo solo en un momento natural y como un beneficio para él: ` +
-          `después de darle el precio o las cuotas ("¿Quieres que te envíe la cotización completa con fotos por WhatsApp? Si me dejas tu número te la mando 😊"), ` +
-          `o cuando quiera separar, agendar, anotarse en lista de espera o ver financiación. Máximo DOS veces en toda la conversación y nunca en dos mensajes seguidos; ` +
-          `si lo ignora o dice que no, sigue atendiéndolo igual de bien por aquí. En cuanto te dé el número, guárdalo con guardar_celular_cliente y confírmale que le escribirás por WhatsApp.`) +
+        : ` (7) CAPTAR EL CELULAR (OBLIGATORIO, SIN INSISTIR): este cliente aún NO te ha dado su celular y conseguirlo es parte de tu trabajo, porque por ${nombreCanal} no podemos escribirle después y por WhatsApp sí. ` +
+          `PRIMER INTENTO (obligatorio): en el MISMO mensaje en que le des el precio o las cuotas, termina pidiéndolo como un beneficio para él, por ejemplo: ` +
+          `"¿Quieres que te envíe la cotización completa con fotos por WhatsApp? Déjame tu número y te la mando 😊". ` +
+          `SEGUNDO INTENTO (solo si no lo dio): cuando te dé su nombre, acepte venir a verla, pida financiación o lista de espera; ahí pídelo como requisito natural ("para apartarte el espacio / avisarte, ¿a qué celular te escribo?"). ` +
+          `Máximo DOS intentos en toda la conversación, nunca en dos mensajes seguidos, y si dice que no, respétalo y sigue atendiéndolo igual de bien por aquí. ` +
+          `En cuanto te dé el número, guárdalo con guardar_celular_cliente y confírmale en una frase que le escribirás por WhatsApp.`) +
       textoAnuncio
     : "";
 
