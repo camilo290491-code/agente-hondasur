@@ -135,14 +135,17 @@ export async function procesarMensaje(telefono, texto) {
 
   const porMeta = esMeta(telefono);
   // Promoción vigente + bono digital (el bono SOLO se ofrece a clientes de Instagram/Facebook: su fin es captar el celular)
-  const textoPromo = (await campanaVigente()) + (porMeta ? await textoBonoParaPrompt() : "");
+  const textoPromo = await campanaVigente();
+  const textoBono = porMeta ? await textoBonoParaPrompt() : "";
+  if (textoBono) console.log("[bono] campaña activa en el prompt para", telefono);
   const nombreCanal = canalDe(telefono) === "instagram" ? "Instagram" : "Facebook";
   const ctx = porMeta ? await contextoConversacion(telefono) : {};
   // ¿Es el primer intercambio? (solo el mensaje actual del cliente en el historial)
   const mensajesCliente = historial.filter((m) => m.rol === "user").length;
   const esPrimerContacto = mensajesCliente <= 1;
+  const anuncioReciente = !!(ctx.anuncio_at && (Date.now() - new Date(ctx.anuncio_at).getTime()) < 24 * 3600 * 1000);
   const textoAnuncio = ctx.anuncio
-    ? (esPrimerContacto
+    ? ((esPrimerContacto || anuncioReciente)
       ? `\n\nORIGEN: este cliente llegó desde un ANUNCIO pagado en ${nombreCanal}. Datos del anuncio: "${ctx.anuncio}". ` +
         `Si el título del anuncio deja claro el modelo, asume que pregunta por ESA moto: salúdalo con calidez, menciona que viste que viene del anuncio de esa moto y cotízala de una con consultar_motos_disponibles. ` +
         `Si el título no permite saber el modelo, pregúntale de forma natural y humana cuál moto vio en el anuncio (sin menús numerados).`
@@ -162,7 +165,10 @@ export async function procesarMensaje(telefono, texto) {
       `"¡Hola! 👋 Con gusto te cuento. ¿Cuál moto viste en el anuncio? Así te paso el precio exacto con papeles y la promo del mes." ` +
       `Si por el anuncio ya sabes el modelo, no preguntes: cotízalo.` +
       (ctx.celular_vinculado
-        ? ` (7) Este cliente YA te dio su celular (${ctx.celular_vinculado}): no se lo vuelvas a pedir.`
+        ? ` (7) Este cliente YA te dio su celular (${ctx.celular_vinculado}): no se lo vuelvas a pedir.` +
+          (textoBono ? ` Si cotiza una moto de la campaña del BONO DIGITAL, emítelo de una con emitir_bono_digital usando ese celular y su nombre (pídele solo el nombre completo si no lo tienes) y avísale que le llegó al WhatsApp.` : "")
+        : textoBono
+        ? ` (7) CAPTAR EL CELULAR CON EL BONO (OBLIGATORIO): este cliente aún NO te ha dado su celular. Hay BONO DIGITAL activo (ver al final): si la moto que cotiza está en la campaña, en el MISMO mensaje de la cotización ofrécele el bono y pídele nombre completo y celular para enviárselo al WhatsApp. Esa es tu única forma de pedir el celular: no lo pidas "para promociones" si puedes ofrecer el bono. Si la moto NO está en la campaña, pídelo como beneficio ("te escribo por WhatsApp para mantenerte al tanto de promociones de esta moto"), máximo dos veces y sin insistir. En cuanto te dé el número, usa emitir_bono_digital (si aplica) o guardar_celular_cliente.`
         : ` (7) CAPTAR EL CELULAR (OBLIGATORIO, SIN INSISTIR): este cliente aún NO te ha dado su celular y conseguirlo es parte de tu trabajo, porque por ${nombreCanal} no podemos escribirle después y por WhatsApp sí. ` +
           `PRIMER INTENTO (obligatorio): en el MISMO mensaje en que le des el precio o las cuotas, termina pidiéndolo como un beneficio para él, por ejemplo: ` +
           `"Si quieres, déjame tu celular y te escribo por WhatsApp para mantenerte al tanto de las promociones de esta moto 😊" ` +
@@ -287,7 +293,7 @@ export async function procesarMensaje(telefono, texto) {
       `SEGUIMIENTO DE COTIZACIONES: a algunos clientes les enviamos un mensaje preguntando si siguen interesados en una moto o crédito que cotizaron en el almacén. ` +
       `Si el cliente responde que YA NO le interesa, que lo compró en otro lado, o pide que no le escribamos más de eso, usa cliente_no_interesado y despídete con amabilidad ` +
       `dejando la puerta abierta. Si responde que SÍ sigue interesado, atiéndelo con normalidad: resuelve dudas, cotiza con las herramientas e invítalo al almacén.` +
-      textoPromo + textoCanal +
+      textoPromo + textoCanal + textoBono +
       (enModoAsesor
         ? `\n\nMODO ASESOR ACTIVO: este cliente ya fue transferido a un asesor comercial humano para su compra de moto. ` +
           `NO cotices motos, NO negocies precios de motos ni gestiones la compra: eso lo hace el asesor, que lo contactará pronto. ` +
