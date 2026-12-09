@@ -90,7 +90,10 @@ function trozos(texto, max = 950) {
   return partes;
 }
 
-export async function enviarMeta(clave, texto) {
+// opciones.humano = true cuando el mensaje lo escribe una persona del equipo desde el panel:
+// se envía con la etiqueta HUMAN_AGENT, que Meta permite hasta 7 días después del último
+// mensaje del cliente (en vez de 24 h). Requiere que la app tenga aprobado "Human Agent".
+export async function enviarMeta(clave, texto, opciones = {}) {
   const canal = canalDe(clave);
   const id = idDe(clave);
   if (canal === "whatsapp") return false;
@@ -104,8 +107,16 @@ export async function enviarMeta(clave, texto) {
   let ok = true;
   for (const parte of trozos(texto)) {
     const body = { recipient: { id }, message: { text: parte } };
-    if (canal === "facebook") body.messaging_type = "RESPONSE";
-    ok = (await post(url, token, body)) && ok;
+    if (opciones.humano) { body.messaging_type = "MESSAGE_TAG"; body.tag = "HUMAN_AGENT"; }
+    else if (canal === "facebook") body.messaging_type = "RESPONSE";
+    let r = await post(url, token, body);
+    // Si la etiqueta de agente humano no está aprobada aún, intentar como respuesta normal (ventana de 24 h)
+    if (!r && opciones.humano) {
+      const normal = { recipient: { id }, message: { text: parte } };
+      if (canal === "facebook") normal.messaging_type = "RESPONSE";
+      r = await post(url, token, normal);
+    }
+    ok = r && ok;
   }
   return ok;
 }
