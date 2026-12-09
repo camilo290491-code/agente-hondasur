@@ -87,7 +87,7 @@ export async function textoBonoParaPrompt() {
     `una de estas motos le REGALAMOS un bono en accesorios originales, personal e intransferible, redimible al comprar la moto en HondaSur: ` +
     lista.map((x) => `${x.modelo}: ${cop(x.valor)}`).join(" · ") +
     `. Vigencia: ${cfg.vigencia_dias || 30} días desde que se emite. Condiciones: ${cfg.condiciones || "redimible solo en accesorios al comprar la moto; uno por cliente; no canjeable por dinero"}. ` +
-    `CÓMO USARLO COMO VENDEDOR: justo después de cotizar una de esas motos, ofrécelo en el mismo mensaje como un regalo por la atención en línea ` +
+    `REGLA OBLIGATORIA: en el MISMO mensaje en que cotices una de esas motos (precio o cuotas), ofrece el bono como regalo por la atención en línea. No esperes a que el cliente pregunte. Ejemplo: ` +
     `("por cotizar conmigo tienes un bono de ${cop(lista[0].valor)} en accesorios para tu moto; te lo envío a tu WhatsApp, ¿me regalas tu nombre completo y tu celular?"). ` +
     `Es la forma natural de pedir el celular: no pidas el número por separado si puedes ofrecer el bono. Cuando te dé nombre y celular (y cédula si la da), ` +
     `emítelo con emitir_bono_digital y confírmale que le llegó al WhatsApp. Si la moto que cotiza NO está en la lista, NO menciones el bono. ` +
