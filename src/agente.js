@@ -25,6 +25,7 @@ import { HERRAMIENTA_NO_PROMOS, marcarNoPromociones, campanaVigente } from "./ca
 // NUEVO — canal del cliente (WhatsApp / Instagram / Facebook)
 import { esMeta, canalDe } from "./meta.js";
 // NUEVO — herramientas de venta: simulación de crédito, lista de espera, celular del cliente
+import { HERRAMIENTA_BONO, emitirBono, textoBonoParaPrompt } from "./bonos.js"; // 🎁 bono digital por atención en línea
 import { HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, HERRAMIENTA_VISITA, HERRAMIENTA_ESTUDIO, simularCredito, anotarListaEspera, guardarCelular, agendarVisitaLocal, iniciarEstudioCredito } from "./ventas.js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -132,8 +133,9 @@ export async function procesarMensaje(telefono, texto) {
   });
   const fechaISO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 
-  const textoPromo = await campanaVigente();   // promoción vigente (vacío si no hay)
   const porMeta = esMeta(telefono);
+  // Promoción vigente + bono digital (el bono SOLO se ofrece a clientes de Instagram/Facebook: su fin es captar el celular)
+  const textoPromo = (await campanaVigente()) + (porMeta ? await textoBonoParaPrompt() : "");
   const nombreCanal = canalDe(telefono) === "instagram" ? "Instagram" : "Facebook";
   const ctx = porMeta ? await contextoConversacion(telefono) : {};
   // ¿Es el primer intercambio? (solo el mensaje actual del cliente en el historial)
@@ -293,7 +295,7 @@ export async function procesarMensaje(telefono, texto) {
           `TODO LO DEMÁS atiéndelo con normalidad: citas y servicios del taller, precios de mantenimiento, y preguntas generales. ` +
           `NO uses [HANDOFF] de nuevo.`
         : ""),
-    tools: [...HERRAMIENTAS_TALLER, HERRAMIENTA_LEAD, HERRAMIENTA_GARANTIA, HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, HERRAMIENTA_VISITA, HERRAMIENTA_ESTUDIO, ...(porMeta ? [] : [HERRAMIENTA_CARTERA]), HERRAMIENTA_NO_INTERESADO, HERRAMIENTA_NO_PROMOS], // taller + leads + garantías + crédito + seguimientos + promociones
+    tools: [...HERRAMIENTAS_TALLER, HERRAMIENTA_LEAD, HERRAMIENTA_GARANTIA, HERRAMIENTA_SIMULAR, HERRAMIENTA_LISTA_ESPERA, HERRAMIENTA_CELULAR, HERRAMIENTA_VISITA, HERRAMIENTA_ESTUDIO, ...(porMeta ? [HERRAMIENTA_BONO] : [HERRAMIENTA_CARTERA]), HERRAMIENTA_NO_INTERESADO, HERRAMIENTA_NO_PROMOS], // taller + leads + garantías + crédito + seguimientos + promociones
   };
 
   let msg = await anthropic.messages.create({
@@ -331,6 +333,8 @@ export async function procesarMensaje(telefono, texto) {
         ? await agendarVisitaLocal(telefono, uso.input)
         : uso.name === "iniciar_estudio_credito"
         ? await iniciarEstudioCredito(telefono, uso.input)
+        : uso.name === "emitir_bono_digital"
+        ? await emitirBono({ ...uso.input, clave_chat: telefono })
         : uso.name === "pasar_garantia_a_asesora"
         ? await (async () => { const r = await marcarGarantia(telefono, uso.input); if (r.ok) notificarGarantia(telefono, uso.input).catch(() => {}); return r; })()
         : await ejecutarHerramientaTaller(uso.name, uso.input, telefono);
@@ -345,6 +349,7 @@ export async function procesarMensaje(telefono, texto) {
         else if (uso.name === "guardar_celular_cliente" && okSalida) registrarAccionLead(telefono, "celular", uso.input?.celular);
         else if (uso.name === "agendar_visita_local" && okSalida) registrarAccionLead(telefono, "visita", uso.input?.fecha + " " + (salida.hora || ""));
         else if (uso.name === "iniciar_estudio_credito" && okSalida) registrarAccionLead(telefono, "estudio", uso.input?.modelo);
+        else if (uso.name === "emitir_bono_digital" && okSalida) { registrarAccionLead(telefono, "bono", salida.codigo); if (uso.input?.celular) registrarAccionLead(telefono, "celular", uso.input.celular); }
         else if (uso.name === "marcar_cliente_potencial") registrarAccionLead(telefono, "lead", uso.input?.moto_interes);
       } catch {}
       resultados.push({
