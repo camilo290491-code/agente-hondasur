@@ -302,9 +302,9 @@ export async function contextoConversacion(telefono) {
 
 // ── Gestión del lead (embudo): registra lo que hizo el agente y avanza la etapa ──
 // accion: "cotizo" | "cuotas" | "cita" | "lista_espera" | "celular" | "seguimiento" | "lead"
-const ETAPA_POR_ACCION = { cotizo: "Cotizado", cuotas: "Cotizado", seguimiento: "En seguimiento", visita: "Cita en local", estudio: "En estudio de crédito" };
+const ETAPA_POR_ACCION = { cotizo: "Cotizado", cuotas: "Cotizado", bono: "Cotizado", seguimiento: "En seguimiento", visita: "Cita en local", estudio: "En estudio de crédito" };
 // Señales de interés REAL: estas acciones convierten al cliente en potencial aunque el agente no lo haya marcado
-const ACCIONES_FUERTES = new Set(["cuotas", "visita", "estudio", "lista_espera"]);
+const ACCIONES_FUERTES = new Set(["cuotas", "visita", "estudio", "lista_espera", "bono"]);
 const ORDEN_ETAPA = { "Nuevo": 0, "Cotizado": 1, "En seguimiento": 2, "Cita en local": 3, "En estudio de crédito": 4, "Vendido": 5, "Perdido": 6 };
 export async function registrarAccionLead(clave, accion, detalle) {
   if (!USAR_SUPABASE || !clave) return;
