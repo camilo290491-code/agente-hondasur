@@ -87,6 +87,10 @@ export async function enviarWhatsAppPlantilla(para, plantilla, idioma, bodyParam
       parameters: [{ type: "document", document: { link: documento.link, filename: documento.filename || "documento.pdf" } }],
     });
   }
+  // Encabezado de tipo Imagen (ej. bono digital): { imagen: url pública }
+  if (documento && documento.imagen) {
+    componentes.push({ type: "header", parameters: [{ type: "image", image: { link: documento.imagen } }] });
+  }
   if (bodyParams && bodyParams.length) {
     componentes.push({
       type: "body",
