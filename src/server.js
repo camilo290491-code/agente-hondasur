@@ -9,7 +9,9 @@ import { iniciarEnvioManual, registrarCanal, guardarAnuncio } from "./memoria.js
 import { extraerEventosMeta, enviarMeta, escribiendoMeta, perfilMeta, esMeta } from "./meta.js";
 
 // Un solo "enviador": decide el canal por la clave (57300… = WhatsApp, ig:… = Instagram, fb:… = Facebook)
-const enviar = (clave, texto) => (esMeta(clave) ? enviarMeta(clave, texto) : enviarWhatsApp(clave, texto));
+const enviar = (clave, texto, opciones) => (esMeta(clave) ? enviarMeta(clave, texto, opciones) : enviarWhatsApp(clave, texto));
+// Mensajes escritos por el equipo desde el panel: van con etiqueta de agente humano (ventana de 7 días en Instagram)
+const enviarHumano = (clave, texto) => enviar(clave, texto, { humano: true });
 // NUEVO — integración TallerNet
 import {
   iniciarEscuchaAprobaciones,
@@ -264,7 +266,7 @@ app.listen(PORT, () => {
   console.log(`Servidor en puerto ${PORT}`);
   iniciarEscuchaAprobaciones(); // detecta cotizaciones creadas en TallerNet
   iniciarRecordatoriosCitas();  // recordatorio de cita el día anterior
-  iniciarEnvioManual(enviar); // mensajes escritos desde el Centro de Chats
+  iniciarEnvioManual(enviarHumano); // mensajes escritos desde el Centro de Chats (etiqueta agente humano)
   iniciarAvisosMotoLista();           // NUEVO — aviso al cliente cuando su moto está lista
   iniciarRecordatoriosCartera();      // NUEVO — recordatorios de pago de CarteraNet
   iniciarClasificacion();             // NUEVO — separa chats de ventas, taller y cartera
