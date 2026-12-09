@@ -15,7 +15,7 @@ import {
 } from "./memoria.js";
 import { notificarLeadCaliente, notificarGarantia } from "./notificar.js";
 // NUEVO — herramientas del taller (citas y tarifario de TallerNet)
-import { HERRAMIENTAS_TALLER, ejecutarHerramientaTaller } from "./tallernet.js";
+import { HERRAMIENTAS_TALLER, ejecutarHerramientaTaller, nombresCatalogo, modeloEnTexto } from "./tallernet.js";
 // NUEVO — consulta del estado del crédito (CarteraNet)
 import { HERRAMIENTA_CARTERA, consultarEstadoCredito } from "./cartera.js";
 // NUEVO — seguimiento de cotizaciones (CarteraNet → Centro de Chats)
@@ -144,9 +144,11 @@ export async function procesarMensaje(telefono, texto) {
   const mensajesCliente = historial.filter((m) => m.rol === "user").length;
   const esPrimerContacto = mensajesCliente <= 1;
   const anuncioReciente = !!(ctx.anuncio_at && (Date.now() - new Date(ctx.anuncio_at).getTime()) < 24 * 3600 * 1000);
+  const modeloAnuncio = ctx.anuncio ? modeloEnTexto(ctx.anuncio, await nombresCatalogo()) : null;
   const textoAnuncio = ctx.anuncio
     ? ((esPrimerContacto || anuncioReciente)
       ? `\n\nORIGEN: este cliente llegó desde un ANUNCIO pagado en ${nombreCanal}. Datos del anuncio: "${ctx.anuncio}". ` +
+        (modeloAnuncio ? `MODELO DEL ANUNCIO (ya identificado): ${modeloAnuncio}. Asume que pregunta por ESA moto y cotízala de una, sin preguntarle cuál vio. ` : `No se pudo identificar el modelo por el título del anuncio. `) +
         `Si el título del anuncio deja claro el modelo, asume que pregunta por ESA moto: salúdalo con calidez, menciona que viste que viene del anuncio de esa moto y cotízala de una con consultar_motos_disponibles. ` +
         `Si el título no permite saber el modelo, pregúntale de forma natural y humana cuál moto vio en el anuncio (sin menús numerados).`
       : `\n\nORIGEN: este cliente llegó desde un anuncio (${ctx.anuncio}) y YA lo saludaste y ya hablaron. NO vuelvas a saludar, NO vuelvas a mencionar el anuncio y NO repitas una cotización que ya diste: continúa la conversación donde iba. ` +
@@ -234,6 +236,7 @@ export async function procesarMensaje(telefono, texto) {
       `(f) Sé breve y cálido: en Instagram máximo 5 líneas por mensaje; una cotización se resume en precio total listo para rodar + promo si hay + 2 fortalezas + una pregunta de cierre. ` +
       `CÓMO CERRAR LA VENTA (siempre, después de cotizar): nunca termines con "¿algo más?"; cierra con una pregunta de acción, en este orden: ` +
       `(1) Invítalo a VENIR A VERLA Y PROBARLA: "¿Te gustaría venir a verla? Te aparto un espacio con un asesor, ¿qué día y a qué hora te queda bien?" ` +
+      `Si el cliente dice que PREFIERE ir al almacén, que mejor va en persona o que quiere verla, esa es una señal de cierre: respóndele de inmediato con entusiasmo, pregúntale día y hora UNA vez y regístralo con agendar_visita_local (no hay cupos limitados: varias visitas pueden quedar a la misma hora, hay dos asesoras). Nunca te quedes sin responder ante esa frase. ` +
       `Cuando acepte, pide nombre y celular (si no los tienes) y agenda con agendar_visita_local; luego confirma día, hora y dirección. ` +
       `IMPORTANTE: si el cliente dice de cualquier forma que va a ir, pasar o visitar el local ("voy mañana", "paso el sábado", "voy a ir a verla", "cualquier día de estos paso"), REGÍSTRALO con agendar_visita_local aunque no dé hora exacta: pídele día y hora una vez y, si no los da, regístralo igual con lo que tengas. Así el equipo lo espera. ` +
       `(2) Si quiere financiarla, ofrécele adelantar el ESTUDIO DE CRÉDITO por chat para que cuando venga ya esté avanzado: pide nombre completo, cédula, celular, a qué se dedica y la inicial aproximada, y usa iniciar_estudio_credito. ` +
