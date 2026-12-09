@@ -195,7 +195,9 @@ async function imagenBono(b) {
     console.warn("[bono] sharp no disponible, se sube el SVG:", e?.message);
     png = null;
   }
-  const ruta = `${b.codigo}.${png ? "png" : "svg"}`;
+  // Nombre distinto en cada generación: WhatsApp y el CDN guardan la imagen por URL y, si se
+  // repitiera la misma dirección, el cliente podría recibir una versión vieja.
+  const ruta = `${b.codigo}-${Date.now()}.${png ? "png" : "svg"}`;
   const { error } = await agente.storage.from("bonos").upload(ruta, png || Buffer.from(svg), { contentType: png ? "image/png" : "image/svg+xml", upsert: true });
   if (error) throw new Error("storage: " + error.message);
   const { data } = agente.storage.from("bonos").getPublicUrl(ruta);
@@ -254,6 +256,17 @@ export const HERRAMIENTA_BONO = {
     required: ["nombre", "celular", "modelo"],
   },
 };
+
+// Vista de prueba: GET /bono/prueba.png dibuja un bono de ejemplo (para revisar fuentes y diseño)
+export async function imagenPrueba(req, res) {
+  try {
+    const svg = svgBono({ codigo: "HS-PRUEBA", nombre: "Cliente de Prueba", celular: "573001112233", cedula: "1035123456", modelo: "XR 150L 2.0", valor: 150000, vence: hoyCol(30) });
+    const sharp = (await import("sharp")).default;
+    const png = await sharp(Buffer.from(svg)).png().toBuffer();
+    res.setHeader("Content-Type", "image/png"); res.setHeader("Cache-Control", "no-store");
+    return res.send(png);
+  } catch (e) { return res.status(500).send("No se pudo dibujar: " + (e?.message || e)); }
+}
 
 // ── Formulario público (bono.html): GET /bono/config y POST /bono ───────────
 export async function manejarBonoPublico(req, res) {
