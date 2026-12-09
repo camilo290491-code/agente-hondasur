@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.railpack.com",
   "deploy": {
-    "aptPackages": ["fontconfig", "fonts-dejavu-core", "fonts-liberation"]
+    "aptPackages": ["...", "fontconfig", "fonts-dejavu-core", "fonts-liberation"]
   }
 }
