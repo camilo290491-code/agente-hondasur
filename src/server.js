@@ -31,6 +31,44 @@ import { iniciarRecordatoriosVisitas } from "./ventas.js"; // 📅 recordatorio 
 // TEMPORAL — migración TallerNet → Supabase del agente (borrar al terminar)
 import { migrarTablasTaller, migrarFotosTaller, generarEsquemaTaller } from "./migrar.js";
 
+// ── Agrupador de mensajes ────────────────────────────────────────────────
+// Instagram/WhatsApp entregan cada cosa por separado (una foto y un texto, o dos
+// mensajes seguidos). Si respondiéramos a cada uno, el cliente recibiría dos
+// respuestas casi iguales. Esperamos unos segundos, juntamos todo lo que llegó
+// y respondemos UNA sola vez. Si llega un mensaje mientras respondemos, se
+// encola y se atiende después, en orden.
+const ESPERA_AGRUPAR_MS = 5000;
+const buffers = new Map(); // clave -> { textos: [], timer, ocupado, pendiente }
+const soloAdjunto = (t) => /^\[El cliente envió .* que no puedo ver\./.test(String(t || "").trim());
+function recibir(clave, texto, responder) {
+  const b = buffers.get(clave) || { textos: [], timer: null, ocupado: false };
+  b.textos.push(texto);
+  if (b.timer) clearTimeout(b.timer);
+  b.timer = setTimeout(() => procesarBuffer(clave, responder), ESPERA_AGRUPAR_MS);
+  buffers.set(clave, b);
+}
+async function procesarBuffer(clave, responder) {
+  const b = buffers.get(clave);
+  if (!b || !b.textos.length) return;
+  if (b.ocupado) { b.timer = setTimeout(() => procesarBuffer(clave, responder), 1500); return; }
+  b.ocupado = true;
+  const textos = b.textos.splice(0);
+  try {
+    // Si vino una foto junto con texto, el texto manda (la foto solo se anota)
+    const conTexto = textos.filter((t) => !soloAdjunto(t));
+    const texto = (conTexto.length ? conTexto : textos).map((t) => String(t).trim()).filter(Boolean).join("\n");
+    if (!texto) return;
+    const { respuesta } = await procesarMensaje(clave, texto);
+    if (respuesta) await responder(respuesta);
+  } catch (err) {
+    console.error("Error procesando mensaje agrupado:", err);
+    try { await responder("¡Ups! Se me enredó el sistema un momento 🙈 ¿Me repites tu mensaje, por favor? Ya te atiendo."); } catch {}
+  } finally {
+    b.ocupado = false;
+    if (b.textos.length) b.timer = setTimeout(() => procesarBuffer(clave, responder), 500);
+  }
+}
+
 const app = express();
 app.use(express.json());
 
@@ -63,8 +101,7 @@ app.post("/webhook", async (req, res) => {
         console.log(`[${ev.canal}] ${ev.clave}: ${ev.texto.slice(0, 80)}`);
         escribiendoMeta(ev.clave);
         registrarCanal(ev.clave, ev.canal, () => perfilMeta(ev.clave));
-        const { respuesta } = await procesarMensaje(ev.clave, ev.texto);
-        if (respuesta) await enviarMeta(ev.clave, respuesta);
+        recibir(ev.clave, ev.texto, (r) => enviarMeta(ev.clave, r));
       }
       return;
     }
@@ -114,8 +151,7 @@ app.post("/webhook", async (req, res) => {
     const telefono = mensaje.from;
     const texto = mensaje.text.body;
 
-    const { respuesta } = await procesarMensaje(telefono, texto);
-    if (respuesta) await enviarWhatsApp(telefono, respuesta);
+    recibir(telefono, texto, (r) => enviarWhatsApp(telefono, r));
   } catch (err) {
     console.error("Error procesando webhook:", err);
     // Blindaje: que un tropiezo interno NUNCA sea silencio para el cliente
