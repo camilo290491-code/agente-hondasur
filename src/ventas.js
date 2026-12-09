@@ -160,6 +160,23 @@ export async function guardarCelular(clave, input) {
       enlazado = true;
     }
   }
+  // Cliente de Instagram/Facebook con moto de interés: entra al seguimiento automático por WhatsApp
+  // (primer toque a los 3 días, luego cada 7, máximo 3), porque por Instagram no se le puede escribir después de 24 h.
+  if (esMeta(clave)) {
+    try {
+      const { data: conv } = await sb.from("conversaciones").select("lead_moto, lead_etapa, nombre").eq("telefono", clave).maybeSingle();
+      const { data: ya } = await sb.from("seguimientos_cotizacion").select("id").eq("telefono", cel).eq("estado", "ACTIVO").limit(1);
+      if (!(ya && ya.length) && conv && conv.lead_etapa !== "Vendido" && conv.lead_etapa !== "Perdido") {
+        const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+        const en3 = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(Date.now() + 3 * 86400000));
+        await sb.from("seguimientos_cotizacion").insert({
+          prospecto_id: "IG-" + clave + "-" + Date.now(), telefono: cel, nombre: input.nombre || conv.nombre || "",
+          moto: conv.lead_moto ? "la " + conv.lead_moto : "la moto que cotizaste", intentos: 0, proximo: en3, estado: "ACTIVO", cotizado_el: hoy,
+        });
+        console.log("[ventas] seguimiento por WhatsApp programado para cliente de", canalDe(clave), cel);
+      }
+    } catch (e) { console.warn("[ventas] no se pudo programar seguimiento:", e?.message); }
+  }
   console.log("[ventas] celular guardado", clave, "→", cel, enlazado ? "(enlazado con WhatsApp)" : "");
   return { ok: true, celular: cel, enlazado_con_whatsapp: enlazado, nota: "Celular guardado. Confírmalo al cliente en una frase corta y sigue con lo que estaban hablando." };
 }
