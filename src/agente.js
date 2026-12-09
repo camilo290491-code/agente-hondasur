@@ -163,7 +163,8 @@ export async function procesarMensaje(telefono, texto) {
         ? ` (7) Este cliente YA te dio su celular (${ctx.celular_vinculado}): no se lo vuelvas a pedir.`
         : ` (7) CAPTAR EL CELULAR (OBLIGATORIO, SIN INSISTIR): este cliente aún NO te ha dado su celular y conseguirlo es parte de tu trabajo, porque por ${nombreCanal} no podemos escribirle después y por WhatsApp sí. ` +
           `PRIMER INTENTO (obligatorio): en el MISMO mensaje en que le des el precio o las cuotas, termina pidiéndolo como un beneficio para él, por ejemplo: ` +
-          `"¿Quieres que te envíe la cotización completa con fotos por WhatsApp? Déjame tu número y te la mando 😊". ` +
+          `"Si quieres, déjame tu celular y te escribo por WhatsApp para mantenerte al tanto de las promociones de esta moto 😊" ` +
+          `(o "...para avisarte cuando llegue"/"...para enviarte los requisitos del crédito"). NUNCA prometas enviar fotos ni cotizaciones formales por WhatsApp. ` +
           `SEGUNDO INTENTO (solo si no lo dio): cuando te dé su nombre, acepte venir a verla, pida financiación o lista de espera; ahí pídelo como requisito natural ("para apartarte el espacio / avisarte, ¿a qué celular te escribo?"). ` +
           `Máximo DOS intentos en toda la conversación, nunca en dos mensajes seguidos, y si dice que no, respétalo y sigue atendiéndolo igual de bien por aquí. ` +
           `En cuanto te dé el número, guárdalo con guardar_celular_cliente y confírmale en una frase que le escribirás por WhatsApp.`) +
