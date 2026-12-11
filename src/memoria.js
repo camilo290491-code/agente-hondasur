@@ -301,6 +301,36 @@ export async function guardarAnuncio(clave, anuncio) {
     console.log("[anuncio]", clave, "→", texto);
   } catch (e) { console.error("[memoria] guardarAnuncio:", e?.message); }
 }
+// Memoria de anuncios: id del anuncio → modelo. Se aprende la primera vez que un anuncio llega con título
+// reconocible, y sirve cuando Meta manda el mismo anuncio sin título (solo el id). Se guarda en
+// cotizador_datos (clave "anuncios_modelos") para que no se pierda al reiniciar.
+let cacheAnuncios = { hasta: 0, mapa: null };
+async function mapaAnuncios() {
+  if (cacheAnuncios.mapa && Date.now() < cacheAnuncios.hasta) return cacheAnuncios.mapa;
+  let mapa = {};
+  try {
+    const { data } = await supabase.from("cotizador_datos").select("valor").eq("clave", "anuncios_modelos").maybeSingle();
+    mapa = (data && data.valor) || {};
+  } catch {}
+  cacheAnuncios = { hasta: Date.now() + 5 * 60 * 1000, mapa };
+  return mapa;
+}
+export async function modeloPorAnuncio(adId) {
+  if (!USAR_SUPABASE || !adId) return null;
+  const mapa = await mapaAnuncios();
+  return mapa[String(adId)] || null;
+}
+export async function recordarModeloAnuncio(adId, modelo) {
+  if (!USAR_SUPABASE || !adId || !modelo) return;
+  try {
+    const mapa = await mapaAnuncios();
+    if (mapa[String(adId)] === modelo) return;
+    mapa[String(adId)] = modelo;
+    await supabase.from("cotizador_datos").upsert({ clave: "anuncios_modelos", valor: mapa, actualizado: new Date().toISOString() });
+    console.log("[anuncio] aprendido:", adId, "→", modelo);
+  } catch (e) { console.warn("[anuncio] no se pudo recordar:", e?.message); }
+}
+
 export async function contextoConversacion(telefono) {
   if (!USAR_SUPABASE) return {};
   const { data } = await supabase.from("conversaciones").select("anuncio, anuncio_at, celular_vinculado, nombre").eq("telefono", telefono).maybeSingle();
