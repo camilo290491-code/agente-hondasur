@@ -34,16 +34,23 @@ export async function nombresCatalogo() {
 }
 // Busca en un texto libre (título de anuncio, referencia) el modelo del catálogo que mejor coincide
 export function modeloEnTexto(texto, nombres) {
-  const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const t = norm(texto);
-  if (!t) return null;
+  // Se quita la parte "ad:123" (el id del anuncio) para que sus dígitos no confundan
+  const limpio = String(texto || "").toLowerCase().replace(/ad:\d+/g, " ").replace(/ref:[^\s·]+/g, (m) => m.replace(/[_\-]/g, " "));
+  const palabras = limpio.split(/[^a-z0-9]+/).filter(Boolean);     // palabras sueltas: "hornet", "125", "dio"
+  const pegado = palabras.join("");                                 // todo pegado: "hondaxr150llista..."
+  if (!pegado) return null;
   let mejor = null;
   for (const n of nombres || []) {
     const tokens = n.toLowerCase().split(/[\s\-\.]+/).filter((x) => x && !/^(2|0|20|2\.0)$/.test(x));
-    const claves = [tokens.join(""), tokens.slice(0, 2).join(""), ...tokens.filter((x) => /[a-z]/.test(x) && x.length >= 3)].filter((c) => c && c.length >= 3);
-    for (const c of claves) {
-      const puntos = c.length + (/\d/.test(c) ? 10 : 0); // una clave con número (xr150, cb125) pesa más que una palabra suelta
-      if (t.includes(c) && (!mejor || puntos > mejor.len)) mejor = { nombre: n, len: puntos };
+    // Claves con número (xr150l, cb125f, nx190, xr150): se buscan en el texto pegado (el cliente escribe "xr 150", "XR150L", "xr-150")
+    const conNumero = [tokens.join(""), tokens.slice(0, 2).join("")].filter((c) => c.length >= 4 && /\d/.test(c) && /[a-z]/.test(c));
+    for (const c of conNumero) {
+      if (pegado.includes(c) && (!mejor || c.length + 10 > mejor.len)) mejor = { nombre: n, len: c.length + 10 };
+    }
+    // Palabras de nombre (hornet, navi, dio, tornado, xblade, pcx): solo como PALABRA COMPLETA, nunca dentro de otra
+    // (así "dio" no se confunde con "medio", "radio" o "descuento")
+    for (const w of tokens.filter((x) => /^[a-z]+$/.test(x) && x.length >= 3)) {
+      if (palabras.includes(w) && (!mejor || w.length > mejor.len)) mejor = { nombre: n, len: w.length };
     }
   }
   return mejor ? mejor.nombre : null;
