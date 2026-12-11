@@ -14,6 +14,7 @@ import {
   registrarAccionLead,
   modeloPorAnuncio,
   recordarModeloAnuncio,
+  anotarMotoInteres,
 } from "./memoria.js";
 import { notificarLeadCaliente, notificarGarantia } from "./notificar.js";
 // NUEVO — herramientas del taller (citas y tarifario de TallerNet)
@@ -359,7 +360,11 @@ export async function procesarMensaje(telefono, texto) {
       // Gestión del lead para el embudo (no bloquea la respuesta)
       try {
         const okSalida = salida && salida.ok !== false && !salida.error;
-        if (uso.name === "consultar_motos_disponibles" && uso.input?.modelo) registrarAccionLead(telefono, "cotizo", uso.input.modelo);
+        if (uso.name === "consultar_motos_disponibles" && uso.input?.modelo) {
+          const canon = modeloEnTexto(uso.input.modelo, await nombresCatalogo()) || uso.input.modelo;
+          registrarAccionLead(telefono, "cotizo", canon);
+          anotarMotoInteres(telefono, canon);
+        }
         else if (uso.name === "simular_credito" && okSalida) registrarAccionLead(telefono, "cuotas", uso.input?.modelo);
         else if (uso.name === "agendar_cita_taller" && okSalida) registrarAccionLead(telefono, "cita", uso.input?.fecha);
         else if (uso.name === "anotar_lista_espera" && okSalida) registrarAccionLead(telefono, "lista_espera", uso.input?.modelo);
