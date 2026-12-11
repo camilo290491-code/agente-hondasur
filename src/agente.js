@@ -12,6 +12,8 @@ import {
   marcarGarantia,
   contextoConversacion,
   registrarAccionLead,
+  modeloPorAnuncio,
+  recordarModeloAnuncio,
 } from "./memoria.js";
 import { notificarLeadCaliente, notificarGarantia } from "./notificar.js";
 // NUEVO — herramientas del taller (citas y tarifario de TallerNet)
@@ -144,7 +146,11 @@ export async function procesarMensaje(telefono, texto) {
   const mensajesCliente = historial.filter((m) => m.rol === "user").length;
   const esPrimerContacto = mensajesCliente <= 1;
   const anuncioReciente = !!(ctx.anuncio_at && (Date.now() - new Date(ctx.anuncio_at).getTime()) < 24 * 3600 * 1000);
-  const modeloAnuncio = ctx.anuncio ? modeloEnTexto(ctx.anuncio, await nombresCatalogo()) : null;
+  // Modelo del anuncio: 1) por el título (cruzado con el catálogo); 2) si no, por la memoria de ese anuncio (id → modelo)
+  const adId = (String(ctx.anuncio || "").match(/ad:(\d+)/) || [])[1] || null;
+  let modeloAnuncio = ctx.anuncio ? modeloEnTexto(ctx.anuncio, await nombresCatalogo()) : null;
+  if (modeloAnuncio && adId) recordarModeloAnuncio(adId, modeloAnuncio).catch(() => {});
+  if (!modeloAnuncio && adId) modeloAnuncio = await modeloPorAnuncio(adId);
   const textoAnuncio = ctx.anuncio
     ? ((esPrimerContacto || anuncioReciente)
       ? `\n\nORIGEN: este cliente llegó desde un ANUNCIO pagado en ${nombreCanal}. Datos del anuncio: "${ctx.anuncio}". ` +
