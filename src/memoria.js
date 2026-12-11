@@ -348,6 +348,17 @@ const ACCIONES_FUERTES = new Set(["visita", "estudio", "lista_espera", "bono"]);
 // o pidió cuotas Y el agente lo marcó por interés explícito).
 const ACCIONES_MEDIAS = new Set(["cuotas", "celular", "lead"]);
 const ORDEN_ETAPA = { "Nuevo": 0, "Cotizado": 1, "En seguimiento": 2, "Cita en local": 3, "En estudio de crédito": 4, "Vendido": 5, "Perdido": 6 };
+// Moto de interés: se anota la primera vez que el cliente cotiza (si no tenía) para que el embudo y los filtros
+// por moto no queden "sin moto". No pisa una moto ya anotada (esa la cambia el agente con marcar_cliente_potencial).
+export async function anotarMotoInteres(clave, modelo) {
+  if (!USAR_SUPABASE || !clave || !modelo) return;
+  try {
+    const { data } = await supabase.from("conversaciones").select("lead_moto").eq("telefono", clave).maybeSingle();
+    if (data?.lead_moto) return;
+    await supabase.from("conversaciones").upsert({ telefono: clave, lead_moto: String(modelo).slice(0, 80) });
+  } catch (e) { console.warn("[lead] no se pudo anotar la moto:", e?.message); }
+}
+
 export async function registrarAccionLead(clave, accion, detalle) {
   if (!USAR_SUPABASE || !clave) return;
   try {
