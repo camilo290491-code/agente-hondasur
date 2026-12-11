@@ -56,7 +56,7 @@ export const HERRAMIENTA_SIMULAR = {
 export const HERRAMIENTA_LISTA_ESPERA = {
   name: "anotar_lista_espera",
   description:
-    "Anota al cliente en la LISTA DE ESPERA de un modelo que no hay disponible de inmediato (el catálogo lo indica con lista_espera). Úsala SOLO cuando ya tengas los cuatro datos: nombre completo, número de cédula, celular y color de interés. Pídelos en UN solo mensaje si faltan.",
+    "Anota al cliente en la LISTA DE ESPERA de un modelo que no hay disponible de inmediato (el catálogo lo indica con lista_espera; también la CB 125 HORNET, que se pide por encargo y tarda unos 15 días). Úsala SOLO cuando ya tengas los cuatro datos: nombre completo, número de cédula, celular y color de interés. Pídelos en UN solo mensaje si faltan.",
   input_schema: {
     type: "object",
     properties: {
@@ -183,12 +183,12 @@ export async function guardarCelular(clave, input) {
 
 
 // ─────────────────────────────────────────────────────────────
-// CIERRE DE VENTA 1 — Cita en el local (ver y probar la moto con un asesor)
+// CIERRE DE VENTA 1 — Cita en el local (ver la moto con un asesor)
 // ─────────────────────────────────────────────────────────────
 export const HERRAMIENTA_VISITA = {
   name: "agendar_visita_local",
   description:
-    "Registra que el cliente VA A VENIR AL LOCAL de HondaSur a ver o probar la moto (NO es cita de taller). Úsala SIEMPRE que el cliente diga que va a ir, pasar, visitar o conocer la moto en el almacén: primero pídele día y hora (y nombre y celular si no los tienes); si no quiere fijar hora o dice 'paso cualquier día', regístralo IGUAL con los datos que tengas (fecha u hora pueden ir vacías). Horario: lunes a jueves 9:00-17:30, viernes 9:00-17:00, sábados 9:00-13:00, domingos cerrado. Después confírmale la dirección (Cra. 50 #125 Sur-104, Caldas) y, si dio hora, dile que le recordaremos por WhatsApp.",
+    "Registra que el cliente VA A VENIR AL LOCAL de HondaSur a ver la moto (NO es cita de taller; no hay prueba de manejo). Úsala SIEMPRE que el cliente diga que va a ir, pasar, visitar o conocer la moto en el almacén: primero pídele día y hora (y nombre y celular si no los tienes); si no quiere fijar hora o dice 'paso cualquier día', regístralo IGUAL con los datos que tengas (fecha u hora pueden ir vacías). Horario: lunes a jueves 9:00-17:30, viernes 9:00-17:00, sábados 9:00-13:00, domingos cerrado. Después confírmale la dirección (Cra. 50 #125 Sur-104, Caldas) y, si dio hora, dile que le recordaremos por WhatsApp.",
   input_schema: {
     type: "object",
     properties: {
