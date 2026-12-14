@@ -300,7 +300,14 @@ export async function consultarEstadoCredito(telefono, input) {
 
   // Buscar créditos ACTIVOS cuyo teléfono coincida con el del chat
   const vs = variantesTel(telefono);
-  const { data: todos, error } = await cartera.from("creditos").select("*").eq("estado", "ACTIVO");
+  // Se le pide a la base SOLO el crédito de este número (antes se descargaban todos los activos).
+  // 1) búsqueda exacta (usa índice)  2) si no aparece, por los últimos 10 dígitos (por si se guardó con espacios o guiones)
+  const diez = vs.find((t) => t.length === 10) || "";
+  let { data: todos, error } = await cartera.from("creditos").select("*").eq("estado", "ACTIVO").in("telefono", vs.concat(vs.map((t) => "+" + t)));
+  if (!error && !(todos || []).length && diez) {
+    const patron = "%" + diez.split("").join("%") + "%";
+    ({ data: todos, error } = await cartera.from("creditos").select("*").eq("estado", "ACTIVO").ilike("telefono", patron).limit(20));
+  }
   if (error) return { error: "No se pudo consultar la cartera: " + error.message };
   const mios = (todos || []).filter((cr) => variantesTel(cr.telefono).some((t) => vs.includes(t)));
   if (!mios.length) return { sin_credito: true, mensaje: "Este número de WhatsApp no tiene créditos activos registrados. Si el cliente cree que es un error, invítalo a acercarse al almacén o a llamar." };
