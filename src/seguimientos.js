@@ -157,7 +157,10 @@ export async function sincronizarCotizaciones() {
     // Prospectos cotizados en CarteraNet (por páginas de 1000)
     let prospectos = [];
     for (let desde = 0; ; desde += 1000) {
-      const { data, error } = await cartera.from("prospectos").select("id, nombre, telefono, estado, tipo_cotizacion, nombre_moto, created_at").range(desde, desde + 999);
+      // Solo cotizaciones recientes (60 días): las viejas ya tienen su seguimiento creado o ya no aplican.
+      // Antes se descargaba la tabla completa cada 5 minutos.
+      const { data, error } = await cartera.from("prospectos").select("id, nombre, telefono, estado, tipo_cotizacion, nombre_moto, created_at")
+        .gte("created_at", new Date(Date.now() - 60 * 86400000).toISOString()).order("created_at", { ascending: true }).range(desde, desde + 999);
       if (error) { console.error("[seguimientos] error leyendo prospectos:", error.message); return; }
       prospectos = prospectos.concat(data || []);
       if (!data || data.length < 1000) break;
@@ -328,7 +331,7 @@ export function iniciarSeguimientosCotizacion() {
     await sincronizarCotizaciones();  // y las de CarteraNet, como siempre
   };
   ciclo();
-  setInterval(ciclo, 5 * 60 * 1000);           // ciclo completo cada 5 min
+  setInterval(ciclo, 15 * 60 * 1000);          // ciclo completo cada 15 min (antes 5: ahorra lecturas de la base de cartera)
   setInterval(enviarSeguimientos, 15 * 60 * 1000); // envía a las 10 am (revisa cada 15 min)
   setInterval(despacharManuales, 60 * 1000);       // despacha los "Enviar ahora" cada minuto
   console.log("[seguimientos] seguimiento de cotizaciones iniciado.");
