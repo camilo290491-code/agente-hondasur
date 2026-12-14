@@ -155,6 +155,6 @@ export async function clasificarConversaciones() {
 export function iniciarClasificacion() {
   if (!agente) return;
   clasificarConversaciones(); // una pasada al arrancar
-  setInterval(clasificarConversaciones, 5 * 60 * 1000); // y cada 5 minutos
+  setInterval(clasificarConversaciones, 15 * 60 * 1000); // y cada 15 minutos (antes 5)
   console.log("[clasificar] clasificación de chats iniciada.");
 }
