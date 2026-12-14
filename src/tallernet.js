@@ -464,6 +464,26 @@ function horaColombia() {
   );
 }
 
+// Nombres de los servicios (caché 10 min). Se consultan aparte porque en la base del agente
+// la tabla citas no tiene relación declarada con servicios y el join "servicios(nombre)" fallaba
+// ("Could not find a relationship between 'citas' and 'servicios'"): por eso no salían recordatorios.
+let cacheServicios = { hasta: 0, mapa: {} };
+async function nombreServicio(id) {
+  if (!id) return null;
+  if (Date.now() > cacheServicios.hasta) {
+    try {
+      const { data } = await taller.from("servicios").select("id, nombre");
+      cacheServicios = { hasta: Date.now() + 10 * 60 * 1000, mapa: Object.fromEntries((data || []).map((s) => [s.id, s.nombre])) };
+    } catch {}
+  }
+  return cacheServicios.mapa[id] || null;
+}
+async function conServicio(citas) {
+  const out = [];
+  for (const c of citas || []) out.push({ ...c, servicios: { nombre: await nombreServicio(c.servicio_id) } });
+  return out;
+}
+
 async function enviarRecordatoriosPendientes() {
   if (!taller) return;
   if (horaColombia() < HORA_RECORDATORIO) return; // solo desde las 5 pm
@@ -471,7 +491,7 @@ async function enviarRecordatoriosPendientes() {
   const manana = fechaColombia(1);
   const { data, error } = await taller
     .from("citas")
-    .select("id, cliente, telefono, fecha, hora_inicio, servicios(nombre)")
+    .select("id, cliente, telefono, fecha, hora_inicio, servicio_id")
     .eq("fecha", manana)
     .eq("estado", "Agendada")
     .is("recordatorio_enviado_at", null)
@@ -480,7 +500,7 @@ async function enviarRecordatoriosPendientes() {
     console.error("[tallernet] error consultando recordatorios:", error.message);
     return;
   }
-  for (const c of data || []) await enviarRecordatorioCita(c);
+  for (const c of await conServicio(data)) await enviarRecordatorioCita(c);
 }
 
 async function enviarRecordatorioCita(c) {
@@ -554,11 +574,11 @@ async function enviarRecordatoriosManuales() {
   if (!taller) return;
   const { data } = await taller
     .from("citas")
-    .select("id, cliente, telefono, fecha, hora_inicio, servicios(nombre)")
+    .select("id, cliente, telefono, fecha, hora_inicio, servicio_id")
     .eq("recordatorio_solicitado", true)
     .not("telefono", "is", null)
     .limit(10);
-  for (const c of data || []) await enviarRecordatorioCita(c);
+  for (const c of await conServicio(data)) await enviarRecordatorioCita(c);
 }
 
 // Llamar UNA VEZ al arrancar: revisa cada 30 minutos.
